@@ -177,12 +177,13 @@ module Clpaste
       end
 
       body = Body.new(input.text, input.files)
+      plain = body.to_json.to_slice # serialised once; only the AAD-bound seal is per ID
 
       id = ""
       @lock.synchronize do
         20.times do
           id = Ids.generate
-          enc_body = Crypto.seal(dk, body.to_json.to_slice, "body:#{id}")
+          enc_body = Crypto.seal(dk, plain, "body:#{id}")
           break if @repo.insert_paste(id, meta.expires_at, seal_meta(id, meta), enc_body)
           id = ""
         end
@@ -231,7 +232,7 @@ module Clpaste
           failed(id, meta, req, e.code, e.message.to_s) if e.code == "bad_password"
           raise e
         end
-        @repo.clear_attempts(id, ipkey(meta, req.ctx.ip))
+        @repo.clear_attempts(id, ipkey(meta, req.ctx.ip)) if meta.pin? || meta.password?
 
         meta.views += 1
         # A successful retrieval (re)starts the deletion timer in
@@ -411,8 +412,8 @@ module Clpaste
       else
         parts << "unlimited views"
       end
-      if (exp = meta.expires_at) && (t = meta.remaining_time)
-        parts << "expires in #{humanize(t)} (#{exp.to_s("%Y-%m-%d %H:%M UTC")})"
+      if exp = meta.expires_at
+        parts << "expires in #{humanize(exp - Time.utc)} (#{exp.to_s("%Y-%m-%d %H:%M UTC")})"
       else
         parts << "no time limit"
       end

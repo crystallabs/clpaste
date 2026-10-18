@@ -100,10 +100,6 @@ module Clpaste
       (m = max_views) ? {m - views, 0}.max : nil
     end
 
-    def remaining_time(now = Time.utc) : Time::Span?
-      (e = expires_at) ? (e - now) : nil
-    end
-
     # What survives expiry: every descriptive setting, so the detail page
     # reads the same for expired pastes. No secrets or key material — the
     # PIN hash, password salt and wrapped key are gone (only had_pin /
