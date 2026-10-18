@@ -84,6 +84,10 @@ module Clpaste
 
     record Row, id : String, state : String, created_at : Time, expires_at : Time?, meta : Bytes, body : Bytes?
 
+    private def row(id : String, state : String, created_at : Int64, expires_at : Int64?, meta : Bytes, body : Bytes?) : Row
+      Row.new(id, state, Time.unix(created_at), expires_at.try { |unix| Time.unix(unix) }, meta, body)
+    end
+
     def insert_paste(id : String, expires_at : Time?, meta : Bytes, body : Bytes) : Bool
       @db.exec q("INSERT INTO pastes (id, state, created_at, expires_at, meta, body) VALUES (?, 'live', ?, ?, ?, ?)"),
         id, Time.utc.to_unix, expires_at.try(&.to_unix), meta, body
@@ -96,9 +100,7 @@ module Clpaste
 
     def get_paste(id : String) : Row?
       @db.query_one?(q("SELECT id, state, created_at, expires_at, meta, body FROM pastes WHERE id = ?"), id,
-        as: {String, String, Int64, Int64?, Bytes, Bytes?}).try do |row|
-        Row.new(row[0], row[1], Time.unix(row[2]), row[3].try { |unix| Time.unix(unix) }, row[4], row[5])
-      end
+        as: {String, String, Int64, Int64?, Bytes, Bytes?}).try { |cols| row(*cols) }
     end
 
     def update_meta(id : String, meta : Bytes)
@@ -132,9 +134,7 @@ module Clpaste
     # sweep only need the metadata, and bodies can be huge.
     def all_pastes : Array(Row)
       @db.query_all(q("SELECT id, state, created_at, expires_at, meta FROM pastes ORDER BY created_at DESC"),
-        as: {String, String, Int64, Int64?, Bytes}).map do |row|
-        Row.new(row[0], row[1], Time.unix(row[2]), row[3].try { |unix| Time.unix(unix) }, row[4], nil)
-      end
+        as: {String, String, Int64, Int64?, Bytes}).map { |cols| row(*cols, nil) }
     end
 
     # ---- attempts -----------------------------------------------------------
