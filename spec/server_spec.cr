@@ -315,6 +315,15 @@ describe Clpaste::Server do
     d4.body.should contain(">Expire<")
     root.post("/pastes/#{id4}/expire", {} of String => String).status_code.should eq(303)
     idp.groups = [] of String
+    # Peek routes never verify PINs: the gate asks for the password only.
+    id5 = mk.call({"pin_enabled" => "on", "pin" => "1234", "password" => "pw", "author_meta" => "on", "author_view" => "on"})
+    bad = alice.post("/pastes/#{id5}/view", {"password" => "wrong"})
+    bad.status_code.should eq(403)
+    bad.body.should contain(%(name="password"))
+    bad.body.should_not contain(%(name="pin"))
+    ok = alice.post("/pastes/#{id5}/view", {"password" => "pw"})
+    ok.status_code.should eq(200)
+    ok.body.should contain("locked")
   end
 
   it "gates Find on admin, hides Home on expired pastes, and honours show_meta/show_version" do
@@ -451,6 +460,7 @@ describe Clpaste::Server do
 
     bad = HTTP::Client.post("#{base}/cli/token", body: {"code" => code, "verifier" => "wrong"}.to_json)
     bad.status_code.should eq(403)
+    HTTP::Client.post("#{base}/cli/token", body: "{not json").status_code.should eq(400)
     # a failed exchange burns the code; take the one from the loopback redirect
     code = r2.headers["Location"].match!(/code=([^&]+)/)[1]
     tok = HTTP::Client.post("#{base}/cli/token", body: {"code" => code, "verifier" => verifier, "label" => "spec"}.to_json)

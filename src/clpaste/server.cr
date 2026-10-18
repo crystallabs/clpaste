@@ -75,6 +75,9 @@ module Clpaste
     # them without bound in between.
     MAX_TRACKED = 10_000
 
+    # How long a pending OIDC login state stays valid.
+    PENDING_TTL = 10.minutes
+
     @pending = {} of String => Pending
     @cli_codes = {} of String => CliCode
     @rate = {} of String => {Int32, Time}
@@ -192,7 +195,7 @@ module Clpaste
         if req.path.starts_with?("/api/")
           json_error(req.ctx, "not_found", "No such endpoint")
         else
-          message(req.ctx, "Not found", "No such page.", 404)
+          message(req, "Not found", "No such page.", 404)
         end
       end
     end
@@ -230,14 +233,6 @@ module Clpaste
       all = base_vars(req)
       Crinja.variables(vars).each { |k, v| all[k] = v }
       write_html(req.response, @views.render(name, all), status)
-    end
-
-    private def message(ctx : HTTP::Server::Context, heading : String, msg : String, status = 200, kind = "warning", home = true)
-      all = base_vars(nil)
-      # identity for the navbar if we have it cheaply
-      all["user"] = Crinja::Value.new(nil)
-      {"heading" => heading, "message" => msg, "kind" => kind, "home" => home}.each { |k, v| all[k] = Crinja::Value.new(v) }
-      write_html(ctx.response, @views.render("message.html", all), status)
     end
 
     private def message(req : Req, heading : String, msg : String, status = 200, kind = "warning", home = true)
@@ -385,7 +380,7 @@ module Clpaste
 
     # Drops handshake entries older than their useful life. Call with
     # @state_lock held.
-    private def prune_tracked(cutoff = Time.utc - 10.minutes)
+    private def prune_tracked(cutoff = Time.utc - PENDING_TTL)
       @pending.reject! { |_, pending| pending.created_at < cutoff }
       @cli_codes.reject! { |_, entry| entry.created_at < cutoff }
     end
@@ -528,6 +523,7 @@ module Clpaste
       state = req.query("state").to_s
       code = req.query("code").to_s
       pending = @state_lock.synchronize { @pending.delete(state) }
+      pending = nil if pending && pending.created_at < Time.utc - PENDING_TTL
       if pending.nil? || code.empty?
         return message(req, "Login failed", req.query("error_description") || "Invalid or expired login state. Please try again.", 400, "danger")
       end
@@ -662,10 +658,11 @@ module Clpaste
 
     private def create_web(req : Req)
       id = creator_for(req) || return redirect(req, "/login?next=/")
+      bools = FORM_CHECKBOXES.keys << "team_meta"
       fields, files = parse_form(req)
       # HTML checkboxes are simply absent when unchecked. PIN/password are plain
       # fields: empty means off (input_from handles that when *_enabled is absent).
-      (FORM_CHECKBOXES.keys << "team_meta").each { |k| fields[k] = fields[k]? || "false" }
+      bools.each { |k| fields[k] = fields[k]? || "false" }
       restrict_fields!(req, fields)
       begin
         input, _ = input_from(fields, files)
@@ -674,7 +671,7 @@ module Clpaste
       rescue e : Service::Error
         f = default_form(team_capable?(req.identity))
         fields.each { |k, v| f[k] = v }
-        (FORM_CHECKBOXES.keys << "team_meta").each { |k| f[k] = truthy?(fields[k]?) }
+        bools.each { |k| f[k] = truthy?(fields[k]?) }
         # Canonical audience so the right visibility tile is re-checked.
         fields["visibility"]?.try { |v| f["visibility"] = Meta.audience(v) }
         render(req, "index.html", form_vars(f, e.message), 400)
@@ -765,7 +762,7 @@ module Clpaste
         render(req, "gate.html", {
           "title"         => "Protected paste",
           "id_fmt"        => Ids.format(id),
-          "need_pin"      => meta.try(&.pin?) || false,
+          "need_pin"      => action.nil? && (meta.try(&.pin?) || false),
           "need_password" => meta.try(&.password?) || false,
           "error"         => e.code.starts_with?("bad_") ? e.message : nil,
           "note"          => note,
@@ -776,8 +773,6 @@ module Clpaste
         message(req, "No such paste", "There is no paste with ID #{Ids.format(id)}.", 404)
       when "expired", "gone"
         message(req, "Paste unavailable", e.message.to_s, 410, "danger", home: false)
-      when "rate_limited"
-        message(req, "Slow down", e.message.to_s, 429)
       else
         message(req, "Access denied", e.message.to_s, 403, "danger")
       end
@@ -828,8 +823,6 @@ module Clpaste
         "rows"    => rows.map { |row, meta| row_vars(row, meta) },
         "admin"   => admin,
       })
-    rescue e : Service::Error
-      e.code == "need_login" ? unauthenticated(req) : raise e
     end
 
     private def row_vars(row : Repo::Row, meta : Meta)
@@ -860,8 +853,7 @@ module Clpaste
     private def detail(req : Req, raw_id : String)
       identity = require_user(req)
       admin = identity.admin?
-      id = Ids.normalize(raw_id) || return message(req, "Invalid ID", "Not a valid paste ID.", 400)
-      _, meta = @svc.meta_for(id) || return message(req, "No such paste", "", 404)
+      id, meta = load_paste(req, raw_id) || return
       base = "/pastes/#{id}"
       can_view = !meta.expired? && Access.peek?(meta, identity)
       manage = Access.manage?(meta, identity)
@@ -920,14 +912,27 @@ module Clpaste
                 {"share" => false}
               end
       render(req, "detail.html", common.merge(share).merge({"denied" => false, "settings" => settings, "log" => log}))
-    rescue e : Service::Error
-      e.code == "need_login" ? unauthenticated(req) : raise e
+    end
+
+    # Normalises a paste ID from the path and loads its metadata, rendering
+    # the error page and returning nil when either step fails.
+    private def load_paste(req : Req, raw_id : String) : {String, Meta}?
+      id = Ids.normalize(raw_id)
+      unless id
+        message(req, "Invalid ID", "Not a valid paste ID.", 400)
+        return
+      end
+      found = @svc.meta_for(id)
+      unless found
+        message(req, "No such paste", "", 404)
+        return
+      end
+      {id, found[1]}
     end
 
     private def view_uncounted(req : Req, raw_id : String, admin : Bool)
       identity = admin ? require_admin(req) : require_user(req)
-      id = Ids.normalize(raw_id) || return message(req, "Invalid ID", "Not a valid paste ID.", 400)
-      _, meta = @svc.meta_for(id) || return message(req, "No such paste", "", 404)
+      id, meta = load_paste(req, raw_id) || return
       unless Access.peek?(meta, identity)
         return message(req, "Not possible", "This paste does not grant you access to peek at its content.", 403, "warning")
       end
@@ -948,14 +953,11 @@ module Clpaste
       rescue e : Service::Error
         web_retrieve_error(req, id, e, action: req.path, note: note)
       end
-    rescue e : Service::Error
-      e.code == "need_login" ? unauthenticated(req) : raise e
     end
 
     private def expire(req : Req, raw_id : String)
       identity = require_user(req)
-      id = Ids.normalize(raw_id) || return message(req, "Invalid ID", "Not a valid paste ID.", 400)
-      _, meta = @svc.meta_for(id) || return message(req, "No such paste", "", 404)
+      id, meta = load_paste(req, raw_id) || return
       unless Access.manage?(meta, identity)
         return message(req, "Not possible", "This paste does not grant you permission to expire it.", 403, "warning")
       end
@@ -965,8 +967,7 @@ module Clpaste
 
     private def delete_paste(req : Req, raw_id : String)
       identity = require_user(req)
-      id = Ids.normalize(raw_id) || return message(req, "Invalid ID", "Not a valid paste ID.", 400)
-      _, meta = @svc.meta_for(id) || return message(req, "No such paste", "", 404)
+      id, meta = load_paste(req, raw_id) || return
       unless Access.manage?(meta, identity)
         return message(req, "Not possible", "This paste does not grant you permission to delete it.", 403, "warning")
       end
@@ -998,7 +999,11 @@ module Clpaste
     end
 
     private def cli_token(req : Req)
-      body = JSON.parse(req.request.body.try(&.gets_to_end) || "{}")
+      body = begin
+        JSON.parse(req.request.body.try(&.gets_to_end) || "{}")
+      rescue JSON::ParseException
+        return json_error(req.ctx, "invalid", "Malformed JSON body")
+      end
       code = body["code"]?.try(&.as_s?).to_s
       verifier = body["verifier"]?.try(&.as_s?).to_s
       label = body["label"]?.try(&.as_s?).to_s[0, 60]
@@ -1031,9 +1036,9 @@ module Clpaste
       restrict_fields!(req, fields)
       input, _ = input_from(fields, files)
       c = @svc.create(input, id, req.service_request)
-      v = created_vars(req, c)
+      id_fmt = Ids.format(c.id)
       json(req.ctx, {
-        "id" => c.id, "id_fmt" => v["id_fmt"], "url" => v["url"], "pin" => c.pin,
+        "id" => c.id, "id_fmt" => id_fmt, "url" => req.url("/p/#{id_fmt}"), "pin" => c.pin,
         "flags" => c.meta.flags, "expires_at" => c.meta.expires_at.try(&.to_rfc3339),
       }, 201)
     end
