@@ -226,6 +226,9 @@ module Clpaste
       response.headers["Cache-Control"] = "no-store"
       response.headers["X-Content-Type-Options"] = "nosniff"
       response.headers["X-Frame-Options"] = "DENY"
+      # Paste URLs are the secret: a link inside a paste must not carry
+      # the page's URL to wherever the viewer clicks through to.
+      response.headers["Referrer-Policy"] = "no-referrer"
       response.print body
     end
 

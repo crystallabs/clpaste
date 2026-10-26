@@ -126,6 +126,7 @@ describe Clpaste::Server do
     r = b.get("/")
     r.status_code.should eq(200)
     r.body.should contain("Sign in")
+    r.headers["Referrer-Policy"].should eq("no-referrer")
     # Guests get the paste-ID box both on the sign-in card and in the navbar.
     r.body.should contain(%(action="/view"))
     r.body.should contain(">View</button>")
