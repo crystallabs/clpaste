@@ -377,12 +377,13 @@ module Clpaste
           @rate.reject! { |_, entry| entry[1] < now - 1.minute }
           @rate.shift if @rate.size >= MAX_TRACKED # still full: evict the oldest
         end
-        count, start = @rate[req.ip]? || {0, now}
+        key = Net.client_key(req.ip)
+        count, start = @rate[key]? || {0, now}
         if now - start > 1.minute
           count, start = 0, now
         end
         count += 1
-        @rate[req.ip] = {count, start}
+        @rate[key] = {count, start}
         raise Service::Error.new("rate_limited", "Too many attempts; try again in a minute") if count > limit
       end
     end

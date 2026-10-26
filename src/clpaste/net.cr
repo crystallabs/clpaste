@@ -46,6 +46,15 @@ module Clpaste::Net
     n >= 0 && n <= b.size * 8
   end
 
+  # Key for per-client counters (rate limiting). IPv4 addresses stand for
+  # themselves; IPv6 is bucketed by /64, the smallest allocation a client
+  # usually holds, so cycling through a prefix does not reset the count.
+  def self.client_key(ip : String) : String
+    b = ip_bytes(ip) || return ip
+    return b.join(".") if b.size == 4 # dotted form, so ::ffff:a.b.c.d and a.b.c.d share a bucket
+    (0...8).map { |i| b[i].to_s(16).rjust(2, '0') }.join.gsub(/(.{4})(?=.)/, "\\1:") + "::/64"
+  end
+
   def self.any_match?(specs : Array(String), ip : String) : Bool
     specs.any? { |spec| cidr_match?(spec, ip) }
   end

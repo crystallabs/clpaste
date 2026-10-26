@@ -223,8 +223,8 @@ Notable ones:
   counter — per `(paste, IP)` if the paste logs IPs, per paste otherwise —
   and expires the paste when it reaches the paste's limit. Every view
   attempt — web or API, valid ID or not — counts against `rate_limit`
-  (per client IP per minute, default 10; admins are exempt), so the ID
-  space cannot be scanned.
+  (per client IP per minute, default 10, with IPv6 clients counted per /64;
+  admins are exempt), so the ID space cannot be scanned.
 * **Peeks** (`/pastes/ID/view`, `/pastes/ID/admin-view`) show the content
   without counting a view; they are logged. What a role may do — manage
   the paste (expire/delete), open its settings + log page, peek — is set

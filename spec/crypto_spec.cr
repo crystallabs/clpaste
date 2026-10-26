@@ -75,6 +75,14 @@ describe Clpaste::Net do
     Clpaste::Net.valid_cidr?("::1").should be_true
   end
 
+  it "buckets IPv6 clients by /64 for rate limiting" do
+    Clpaste::Net.client_key("10.0.0.1").should eq("10.0.0.1")
+    Clpaste::Net.client_key("::ffff:10.0.0.1").should eq("10.0.0.1")
+    Clpaste::Net.client_key("2001:db8:1:2:3:4:5:6").should eq("2001:0db8:0001:0002::/64")
+    Clpaste::Net.client_key("2001:db8:1:2:ffff::1").should eq("2001:0db8:0001:0002::/64")
+    Clpaste::Net.client_key("garbage").should eq("garbage")
+  end
+
   it "derives the client IP from trusted proxies only" do
     req = HTTP::Request.new("GET", "/", HTTP::Headers{"X-Forwarded-For" => "203.0.113.9, 10.0.0.2"})
     req.remote_address = Socket::IPAddress.new("10.0.0.1", 1234)
