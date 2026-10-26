@@ -109,7 +109,9 @@ module Clpaste
         return message(req, "Bad request", "Missing CLI login parameters.", 400, "danger")
       end
       unless req.request.method == "POST"
-        return render(req, "cli_consent.html", {"title" => "CLI login", "challenge" => challenge, "state" => state, "port" => port})
+        # The action carries the query too: should the session lapse before
+        # the POST, the re-login returns here instead of to a bare /cli/auth.
+        return render(req, "cli_consent.html", {"title" => "CLI login", "challenge" => challenge, "state" => state, "port" => port, "action" => req.request.resource})
       end
       code = Crypto.token(24)
       @state_lock.synchronize do

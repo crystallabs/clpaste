@@ -487,6 +487,7 @@ describe Clpaste::Server do
     consent.status_code.should eq(200)
     consent.body.should contain("Authorize")
     consent.body.should contain(%(name="challenge" value="#{challenge}"))
+    consent.body.should contain(%(action="/cli/auth?port=0&state=xyz&challenge=#{challenge}"))
     r1 = alice.post("/cli/auth", {"port" => "0", "state" => "xyz", "challenge" => challenge})
     r1.status_code.should eq(200)
     code = r1.body.match!(/user-select-all">([^<]+)</)[1].strip
