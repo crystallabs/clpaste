@@ -89,13 +89,27 @@ module Clpaste
 
     # ---- CLI login handshake ------------------------------------------------
 
+    # GET shows a consent page; only its POST (same-origin, see
+    # check_origin!) mints the code. Without that step any link a signed-in
+    # user clicks could issue a CLI token bound to the link author's
+    # verifier.
     private def cli_auth(req : Req)
       identity = req.identity || return redirect(req, "/login?next=#{URI.encode_www_form(req.request.resource)}")
-      challenge = req.query("challenge").to_s
-      state = req.query("state").to_s
-      port = req.query("port").to_s.to_i? || 0
+      if req.request.method == "POST"
+        fields, _ = parse_form(req)
+        challenge = fields["challenge"]?.to_s
+        state = fields["state"]?.to_s
+        port = fields["port"]?.to_s.to_i? || 0
+      else
+        challenge = req.query("challenge").to_s
+        state = req.query("state").to_s
+        port = req.query("port").to_s.to_i? || 0
+      end
       if challenge.size < 32 || state.empty?
         return message(req, "Bad request", "Missing CLI login parameters.", 400, "danger")
+      end
+      unless req.request.method == "POST"
+        return render(req, "cli_consent.html", {"title" => "CLI login", "challenge" => challenge, "state" => state, "port" => port})
       end
       code = Crypto.token(24)
       @state_lock.synchronize do

@@ -252,8 +252,9 @@ Notable ones:
   the triggering event or on the hourly sweep.
 * **CLI login** mirrors `gcloud auth login`: the CLI opens
   `BASE_URL/cli/auth?port=…&state=…&challenge=…`, the *server* runs the
-  OIDC flow (the CLI never holds OIDC secrets), then redirects the browser
-  to `127.0.0.1:<port>/callback?code=…`. The CLI exchanges the one-time
+  OIDC flow (the CLI never holds OIDC secrets), asks the user to authorize
+  the client, then redirects the browser to
+  `127.0.0.1:<port>/callback?code=…`. The CLI exchanges the one-time
   code plus the PKCE-style verifier for a bearer token (`token_ttl`). With
   `--no-browser` the server shows the code on a page instead.
 * **OIDC** uses discovery and the authorization-code flow with PKCE over

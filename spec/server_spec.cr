@@ -459,11 +459,17 @@ describe Clpaste::Server do
     r0.status_code.should eq(302)
     r0.headers["Location"].should start_with("/login?next=")
     alice.login
-    r1 = alice.get("/cli/auth?port=0&state=xyz&challenge=#{challenge}")
+    # GET only asks for consent; the code is minted by the POST.
+    consent = alice.get("/cli/auth?port=0&state=xyz&challenge=#{challenge}")
+    consent.status_code.should eq(200)
+    consent.body.should contain("Authorize")
+    consent.body.should contain(%(name="challenge" value="#{challenge}"))
+    r1 = alice.post("/cli/auth", {"port" => "0", "state" => "xyz", "challenge" => challenge})
     r1.status_code.should eq(200)
     code = r1.body.match!(/user-select-all">([^<]+)</)[1].strip
     # loopback variant redirects to 127.0.0.1
-    r2 = alice.get("/cli/auth?port=4567&state=xyz&challenge=#{challenge}")
+    alice.get("/cli/auth?port=4567&state=xyz&challenge=#{challenge}").body.should contain("port 4567")
+    r2 = alice.post("/cli/auth", {"port" => "4567", "state" => "xyz", "challenge" => challenge})
     r2.status_code.should eq(302)
     r2.headers["Location"].should start_with("http://127.0.0.1:4567/callback?code=")
 
@@ -502,7 +508,7 @@ describe Clpaste::Server do
     idp.email = "bob@example.com"
     bob = Browser.new(base)
     bob.login
-    r = bob.get("/cli/auth?port=0&state=s&challenge=#{challenge}")
+    r = bob.post("/cli/auth", {"port" => "0", "state" => "s", "challenge" => challenge})
     code = r.body.match!(/user-select-all">([^<]+)</)[1].strip
     btoken = JSON.parse(HTTP::Client.post("#{base}/cli/token", body: {"code" => code, "verifier" => verifier}.to_json).body)["token"].as_s
     bauth = HTTP::Headers{"Authorization" => "Bearer #{btoken}"}

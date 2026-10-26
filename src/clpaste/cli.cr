@@ -179,7 +179,7 @@ module Clpaste
 
       if no_browser
         url = "#{server}/cli/auth?port=0&state=#{state}&challenge=#{challenge}"
-        STDERR.puts "Open this URL in a browser, sign in, then paste the code shown:\n\n  #{url}\n"
+        STDERR.puts "Open this URL in a browser, sign in, authorize the client, then paste the code shown:\n\n  #{url}\n"
         STDERR.print "Code: "
         code = STDIN.gets.to_s.strip
       else

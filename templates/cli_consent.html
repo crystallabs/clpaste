@@ -1,0 +1,18 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-md-6">
+  <div class="card"><div class="card-body">
+    <h1 class="h5">CLI login</h1>
+    <p>A <code>clpaste</code> command-line client{% if port > 0 %} on this computer (listening on port {{ port }}){% else %} without a browser callback{% endif %}
+      asks to be signed in as <strong>{{ user.email }}</strong>{% if user.admin %} (admin){% endif %}.</p>
+    <p class="small text-secondary">Only continue if you just ran <code>clpaste login</code> yourself. The token it receives is valid until it expires or you run <code>clpaste logout</code>.</p>
+    <form method="post" action="/cli/auth">
+      <input type="hidden" name="challenge" value="{{ challenge }}">
+      <input type="hidden" name="state" value="{{ state }}">
+      <input type="hidden" name="port" value="{{ port }}">
+      <button class="btn btn-primary" type="submit">Authorize</button>
+      <a class="btn btn-outline-secondary" href="/">Cancel</a>
+    </form>
+  </div></div>
+</div></div>
+{% endblock %}

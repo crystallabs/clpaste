@@ -8,7 +8,7 @@ module Clpaste
     {% begin %}
       BUILTIN_TEMPLATES = {
         {% for name in %w[layout.html index.html created.html share_box.html gate.html
-                         paste.html message.html list.html detail.html login.html cli_code.html] %}
+                         paste.html message.html list.html detail.html login.html cli_consent.html cli_code.html] %}
           {{ name }} => {{ read_file("#{__DIR__}/../../templates/#{name.id}") }},
         {% end %}
       }
