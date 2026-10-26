@@ -16,7 +16,7 @@ license: AGPL-3.0
 dependencies:
   superconf:
     github: crystallabs/superconf.cr
-    branch: master
+    version: ~> 0.4.0
   crinja:
     github: straight-shoota/crinja
     version: ~> 0.9.0
