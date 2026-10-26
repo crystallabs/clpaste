@@ -503,6 +503,7 @@ describe Clpaste::Server do
     btoken = JSON.parse(HTTP::Client.post("#{base}/cli/token", body: {"code" => code, "verifier" => verifier}.to_json).body)["token"].as_s
     bauth = HTTP::Headers{"Authorization" => "Bearer #{btoken}"}
     HTTP::Client.get("#{base}/api/pastes/#{id}", headers: bauth).status_code.should eq(428)
+    HTTP::Client.get("#{base}/api/pastes/#{id}?pin=9999&password=pw", headers: bauth).status_code.should eq(428) # secrets travel in headers only
     bauth["X-Clpaste-Pin"] = "9999"
     HTTP::Client.get("#{base}/api/pastes/#{id}", headers: bauth).status_code.should eq(428)
     bauth["X-Clpaste-Password"] = "pw"

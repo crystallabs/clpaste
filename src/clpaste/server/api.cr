@@ -31,9 +31,11 @@ module Clpaste
     private def api_get(req : Req, raw_id : String)
       id = Ids.normalize(raw_id) || return json_error(req.ctx, "invalid", "Not a valid paste ID")
       rate_check!(req)
+      # Secrets travel in headers only: a query string ends up in proxy and
+      # access logs.
       h = req.request.headers
-      pin = h["X-Clpaste-Pin"]? || req.query("pin")
-      password = h["X-Clpaste-Password"]? || req.query("password")
+      pin = h["X-Clpaste-Pin"]?
+      password = h["X-Clpaste-Password"]?
       r = @svc.retrieve(id, req.service_request(pin, password), want_ticket: false)
       json(req.ctx, {
         "id"              => r.id,
