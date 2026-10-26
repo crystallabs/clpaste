@@ -100,8 +100,20 @@ module Clpaste
 
     def run
       server = bind
+      check_oidc
       spawn sweeper
       server.listen
+    end
+
+    # Fetches the provider's discovery document once at startup so a wrong
+    # issuer shows up in the log right away rather than on the first login.
+    # A provider that is merely down is retried on each login.
+    private def check_oidc
+      return unless @oidc.configured?
+      disc = @oidc.discovery
+      Log.info { "OIDC provider #{disc.issuer}" }
+    rescue e
+      Log.warn { "OIDC discovery for #{@oidc.issuer} failed (#{e.message}); will retry on the first login" }
     end
 
     private def sweeper

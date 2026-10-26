@@ -658,6 +658,17 @@ describe Clpaste::Server do
     end
   end
 
+  it "answers 502 when the identity provider cannot be reached" do
+    dead = Clpaste::OIDC.new("http://127.0.0.1:1", "cid", "sec", "openid", "basic")
+    s2 = Clpaste::Server.new(svc, Clpaste::Views.new(""), dead, repo)
+    h2 = s2.bind("127.0.0.1", 0)
+    spawn { h2.listen }
+    r = HTTP::Client.get("http://127.0.0.1:#{h2.addresses.first.as(Socket::IPAddress).port}/login")
+    r.status_code.should eq(502)
+    r.body.should contain("identity provider could not be reached")
+    h2.close
+  end
+
   it "shuts down" do
     http.close
     idp.close

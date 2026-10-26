@@ -14,6 +14,10 @@ module Clpaste
 
     record User, email : String, name : String, claims : JSON::Any
 
+    # Bound on every call to the identity provider: a hung IdP must not pin
+    # login fibers forever.
+    TIMEOUT = 10.seconds
+
     getter issuer : String
     getter client_id : String
     @client_secret : String
@@ -28,10 +32,22 @@ module Clpaste
       !@issuer.empty? && !@client_id.empty?
     end
 
+    # Runs *block* with a client for *url* that has timeouts set, passing the
+    # request target (path + query) to send.
+    private def http(url : String, & : HTTP::Client, String -> HTTP::Client::Response) : HTTP::Client::Response
+      uri = URI.parse(url)
+      HTTP::Client.new(uri) do |client|
+        client.connect_timeout = TIMEOUT
+        client.read_timeout = TIMEOUT
+        client.write_timeout = TIMEOUT
+        yield client, uri.request_target
+      end
+    end
+
     def discovery : Discovery
       @disc ||= begin
         url = @issuer.rstrip('/') + "/.well-known/openid-configuration"
-        res = HTTP::Client.get(url)
+        res = http(url) { |client, target| client.get(target) }
         raise "OIDC discovery failed: #{url} => #{res.status_code}" unless res.success?
         j = JSON.parse(res.body)
         Discovery.new(
@@ -72,7 +88,7 @@ module Clpaste
       if @auth_method != "post"
         headers["Authorization"] = "Basic " + Base64.strict_encode("#{URI.encode_www_form(@client_id)}:#{URI.encode_www_form(@client_secret)}")
       end
-      res = HTTP::Client.post(discovery.token_endpoint, headers: headers, body: form)
+      res = http(discovery.token_endpoint) { |client, target| client.post(target, headers: headers, body: form) }
       raise "token endpoint returned #{res.status_code}: #{res.body[0, 300]}" unless res.success?
       tok = JSON.parse(res.body)
       id_token = tok["id_token"]?.try(&.as_s?) || raise "no id_token in token response"
@@ -94,7 +110,7 @@ module Clpaste
       merged = claims.as_h.dup
       if (ui = discovery.userinfo_endpoint) && (at = tok["access_token"]?.try(&.as_s?))
         begin
-          r = HTTP::Client.get(ui, headers: HTTP::Headers{"Authorization" => "Bearer #{at}", "Accept" => "application/json"})
+          r = http(ui) { |client, target| client.get(target, headers: HTTP::Headers{"Authorization" => "Bearer #{at}", "Accept" => "application/json"}) }
           if r.success?
             info = JSON.parse(r.body).as_h
             # userinfo `sub` must match the id_token's
