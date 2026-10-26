@@ -209,6 +209,9 @@ module Clpaste
           break if @repo.insert_paste(id, meta.expires_at, seal_meta(id, meta), enc_body)
           id = ""
         end
+        # A deleted paste's body may still be held for its download links;
+        # a new paste that happens to get the same ID must not serve it.
+        forget_tickets(id) unless id.empty?
       end
       raise Error.new("internal", "Could not allocate a paste ID") if id.empty?
       log(id, "created", meta, req, meta.flags.join(","))
@@ -422,14 +425,18 @@ module Clpaste
         limit = Superconf.ticket_cache_size
         while limit > 0 && !@tickets.empty? && ticket_cache_bytes + size > limit
           _, oldest = @tickets.min_by { |_, ticket| ticket.expires_at }
-          @tickets.reject! { |_, ticket| ticket.paste_id == oldest.paste_id }
-          @bodies.delete(oldest.paste_id)
+          forget_tickets(oldest.paste_id)
         end
         @bodies[id] = Cached.new(body, size)
       end
       t = Crypto.token(24)
       @tickets[t] = Ticket.new(id, Time.utc + Superconf.ticket_ttl)
       t
+    end
+
+    private def forget_tickets(id : String)
+      @tickets.reject! { |_, ticket| ticket.paste_id == id }
+      @bodies.delete(id)
     end
 
     # Drops bodies no live ticket refers to any more.
