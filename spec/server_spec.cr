@@ -245,6 +245,21 @@ describe Clpaste::Server do
     root.get("/admin").headers["Location"].should eq("/pastes")
     a = root.get("/pastes")
     a.body.should contain(Clpaste::Ids.format(id_private))
+    # Admins page through the table; the badge shows the total.
+    begin
+      Superconf.list_page_size = 1
+      total = svc.count
+      p1 = root.get("/pastes").body
+      p1.scan(/data-href=/).size.should eq(1)
+      p1.should contain("Page 1 of #{total}")
+      p1.should contain(%(href="/pastes?page=2"))
+      root.get("/pastes?page=#{total}").body.scan(/data-href=/).size.should eq(1)
+      root.get("/pastes?page=#{total + 1}").body.should contain("Nothing to show")
+      # Users' lists are filtered after decrypting, then paged the same way.
+      bob.get("/pastes").body.scan(/data-href=/).size.should eq(1)
+    ensure
+      Superconf.list_page_size = 100
+    end
     root.get("/pastes/#{id_private}/admin-view").body.should contain("mine only")
     root.post("/pastes/#{id_private}/expire", {} of String => String).status_code.should eq(303)
     det = root.get("/pastes/#{id_private}")

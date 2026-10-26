@@ -1,6 +1,6 @@
 {% extends "layout.html" %}
 {% block content %}
-<h1 class="h4 mb-1">{{ heading }} <span class="badge text-bg-secondary">{{ rows | length }}</span></h1>
+<h1 class="h4 mb-1">{{ heading }} <span class="badge text-bg-secondary">{{ total }}</span></h1>
 <p class="text-secondary small">{% if admin %}All pastes on this server (you are an admin).{% else %}Your pastes, plus those other users shared with the team.{% endif %} Click a row for settings and the audit log.</p>
 {% if rows | length == 0 %}<p class="text-secondary">Nothing to show.</p>{% else %}
 <div class="table-responsive"><table class="table table-hover table-sm align-middle">
@@ -21,6 +21,13 @@
   {% endfor %}
   </tbody>
 </table></div>
+{% if pages > 1 %}
+<nav class="d-flex align-items-center gap-2 small" aria-label="Pages">
+  {% if page > 1 %}<a class="btn btn-sm btn-outline-secondary" href="/pastes?page={{ page - 1 }}">&laquo; Newer</a>{% endif %}
+  <span class="text-secondary">Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}<a class="btn btn-sm btn-outline-secondary" href="/pastes?page={{ page + 1 }}">Older &raquo;</a>{% endif %}
+</nav>
+{% endif %}
 <script nonce="{{ nonce }}">
   document.querySelectorAll('tr[data-href]').forEach(function(tr){
     tr.addEventListener('click', function(e){ if (e.target.tagName !== 'A') location.href = tr.getAttribute('data-href'); });

@@ -159,11 +159,16 @@ module Clpaste
       @db.query_all q("SELECT id FROM pastes WHERE delete_at IS NOT NULL AND delete_at <= ?"), now.to_unix, as: String
     end
 
-    # Bodies are not fetched (Row#body is nil): the pastes list and the
-    # sweep only need the metadata, and bodies can be huge.
-    def all_pastes : Array(Row)
-      @db.query_all(q("SELECT id, state, created_at, expires_at, meta FROM pastes ORDER BY created_at DESC"),
-        as: {String, String, Int64, Int64?, Bytes}).map { |cols| row(*cols, nil) }
+    # Bodies are not fetched (Row#body is nil): the pastes list only needs
+    # the metadata, and bodies can be huge. Newest first.
+    def all_pastes(limit : Int32? = nil, offset : Int32 = 0) : Array(Row)
+      sql = "SELECT id, state, created_at, expires_at, meta FROM pastes ORDER BY created_at DESC, id"
+      sql += " LIMIT #{limit} OFFSET #{offset}" if limit
+      @db.query_all(q(sql), as: {String, String, Int64, Int64?, Bytes}).map { |cols| row(*cols, nil) }
+    end
+
+    def count_pastes : Int64
+      @db.scalar("SELECT COUNT(*) FROM pastes").as(Int64)
     end
 
     # ---- attempts -----------------------------------------------------------

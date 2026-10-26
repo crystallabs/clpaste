@@ -3,15 +3,31 @@ module Clpaste
   class Server
     # ---- team / admin -------------------------------------------------------
 
+    # Admins page through the table itself. A user's list is the subset of
+    # pastes granting them metadata, known only after decrypting each one,
+    # so it is filtered in full and paged in memory.
     private def list(req : Req)
       identity = require_user(req)
       admin = identity.admin?
-      rows = @svc.list_all.select { |_, meta| admin || Access.team_meta?(meta, identity) }
+      size = Superconf.list_page_size
+      page = {req.query("page").try(&.to_i?) || 1, 1}.max
+      if admin && size > 0
+        total = @svc.count
+        rows = @svc.list_all(size, (page - 1) * size)
+      else
+        all = @svc.list_all.select { |_, meta| admin || Access.team_meta?(meta, identity) }
+        total = all.size.to_i64
+        rows = size > 0 ? (all[(page - 1) * size, size]? || all.class.new) : all
+      end
+      pages = size > 0 ? {(total + size - 1) // size, 1_i64}.max : 1_i64
       render(req, "list.html", {
         "title"   => "Pastes",
         "heading" => "Pastes",
         "rows"    => rows.map { |row, meta| row_vars(row, meta) },
         "admin"   => admin,
+        "total"   => total,
+        "page"    => page,
+        "pages"   => pages,
       })
     end
 
