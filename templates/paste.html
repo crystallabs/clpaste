@@ -11,15 +11,16 @@
     <span>Text</span>
     <span>
       <button class="btn btn-sm btn-outline-secondary" type="button" id="b64toggle">View base64-encoded</button>
-      <button class="btn btn-sm btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('t').textContent)">Copy</button>
+      <button class="btn btn-sm btn-outline-secondary" type="button" id="copy">Copy</button>
     </span>
   </div>
   <pre class="card-body paste-text mb-0" id="t">{{ text }}</pre>
 </div>
-<script>
+<script nonce="{{ nonce }}">
   (function(){
     var pre = document.getElementById('t'), btn = document.getElementById('b64toggle');
     var raw = pre.textContent, enc = null;
+    document.getElementById('copy').addEventListener('click', function(){ navigator.clipboard.writeText(pre.textContent); });
     btn.addEventListener('click', function(){
       if (pre.textContent === raw) {
         if (enc === null) {

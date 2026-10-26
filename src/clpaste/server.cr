@@ -26,8 +26,11 @@ module Clpaste
       getter ua : String?
       # "scheme://host" this request was addressed to, or nil when unknown.
       getter base_url : String?
+      # Per-request CSP nonce: inline <script> tags carry it (see layout.html).
+      getter nonce : String
 
       def initialize(@ctx, @ip, @identity, @session, @cli, @ua, @base_url)
+        @nonce = Crypto.token(16)
       end
 
       # Absolute URL when the host is known, otherwise just the path.
@@ -217,11 +220,16 @@ module Clpaste
         "unprotected"  => unprotected?,
         "team"         => !Config.plain_users?,
         "email_domain" => Config.default_email_domain,
+        "nonce"        => req.try(&.nonce),
       })
     end
 
-    private def write_html(response : HTTP::Server::Response, body : String, status : Int32)
+    private def write_html(req : Req, body : String, status : Int32)
+      response = req.response
       response.status_code = status
+      if csp = Superconf.csp.presence
+        response.headers["Content-Security-Policy"] = csp.gsub("{nonce}", req.nonce)
+      end
       response.content_type = "text/html; charset=utf-8"
       response.headers["Cache-Control"] = "no-store"
       response.headers["X-Content-Type-Options"] = "nosniff"
@@ -235,7 +243,7 @@ module Clpaste
     private def render(req : Req, name : String, vars, status = 200)
       all = base_vars(req)
       Crinja.variables(vars).each { |k, v| all[k] = v }
-      write_html(req.response, @views.render(name, all), status)
+      write_html(req, @views.render(name, all), status)
     end
 
     private def message(req : Req, heading : String, msg : String, status = 200, kind = "warning", home = true)

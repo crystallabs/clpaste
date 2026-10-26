@@ -7,7 +7,7 @@
   <thead><tr><th>ID</th><th>Title</th><th>Creator</th><th>Created</th><th>Expires</th><th>Views</th><th>Size</th><th>Protection</th><th>State</th></tr></thead>
   <tbody>
   {% for r in rows %}
-  <tr class="clickable{% if r.expired %} text-secondary{% endif %}" onclick="location.href='{{ r.href }}'">
+  <tr class="clickable{% if r.expired %} text-secondary{% endif %}" data-href="{{ r.href }}">
     <td class="mono"><a href="{{ r.href }}">{{ r.id_fmt }}</a></td>
     <td>{{ r.title }}</td>
     <td>{{ r.creator }}</td>
@@ -21,5 +21,10 @@
   {% endfor %}
   </tbody>
 </table></div>
+<script nonce="{{ nonce }}">
+  document.querySelectorAll('tr[data-href]').forEach(function(tr){
+    tr.addEventListener('click', function(e){ if (e.target.tagName !== 'A') location.href = tr.getAttribute('data-href'); });
+  });
+</script>
 {% endif %}
 {% endblock %}

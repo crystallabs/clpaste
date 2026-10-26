@@ -61,6 +61,8 @@ module Superconf
   option "color_mode", "auto", description: "Bootstrap color mode: auto|light|dark"
   option "show_meta", true, description: "Tell viewers who a paste is from and since when, and why/when an expired paste expired"
   option "show_version", true, description: "Show the clpaste version in the page footer"
+  option "csp", "default-src 'self'; script-src 'nonce-{nonce}'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    description: "Content-Security-Policy sent with every page; {nonce} is replaced by the per-request script nonce (empty = no header)"
 
   # --- CLI client -----------------------------------------------------------
   option "server", "", description: "(CLI) Server URL; defaults to the one saved by `clpaste login`"

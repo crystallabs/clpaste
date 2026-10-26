@@ -6,8 +6,8 @@
     {% if can_view and not admin %}<a class="btn btn-sm btn-primary" href="{{ view_href }}" title="Not counted as a view, but logged">Peek</a>{% endif %}
     {% if admin and can_view %}<a class="btn btn-sm btn-outline-primary" href="{{ admin_view_href }}" title="Not counted as a view, but logged">Peek as admin</a>{% endif %}
     {% if admin and not meta.expired %}<a class="btn btn-sm btn-outline-primary" href="/p/{{ id_fmt }}" title="Opens the normal view page: counts as a view and is logged">View</a>{% endif %}
-    {% if can_expire %}<form class="d-inline" method="post" action="{{ expire_href }}" onsubmit="return confirm('Expire this paste now?')"><button class="btn btn-sm btn-outline-danger">Expire</button></form>{% endif %}
-    {% if can_delete %}<form class="d-inline" method="post" action="{{ delete_href }}" onsubmit="return confirm('Delete this paste permanently, including its audit log?')"><button class="btn btn-sm btn-danger">Delete</button></form>{% endif %}
+    {% if can_expire %}<form class="d-inline" method="post" action="{{ expire_href }}" data-confirm="Expire this paste now?"><button class="btn btn-sm btn-outline-danger">Expire</button></form>{% endif %}
+    {% if can_delete %}<form class="d-inline" method="post" action="{{ delete_href }}" data-confirm="Delete this paste permanently, including its audit log?"><button class="btn btn-sm btn-danger">Delete</button></form>{% endif %}
   </div>
 </div>
 {% if denied %}
@@ -36,4 +36,9 @@
   </div>
 </div>
 {% endif %}
+<script nonce="{{ nonce }}">
+  document.querySelectorAll('form[data-confirm]').forEach(function(f){
+    f.addEventListener('submit', function(e){ if (!confirm(f.getAttribute('data-confirm'))) e.preventDefault(); });
+  });
+</script>
 {% endblock %}

@@ -127,6 +127,10 @@ describe Clpaste::Server do
     r.status_code.should eq(200)
     r.body.should contain("Sign in")
     r.headers["Referrer-Policy"].should eq("no-referrer")
+    # Inline scripts run only with the per-request nonce.
+    nonce = r.body.match!(/<script nonce="([^"]+)"/)[1]
+    r.headers["Content-Security-Policy"].should contain("script-src 'nonce-#{nonce}'")
+    r.body.should_not contain("<script>")
     # Guests get the paste-ID box both on the sign-in card and in the navbar.
     r.body.should contain(%(action="/view"))
     r.body.should contain(">View</button>")

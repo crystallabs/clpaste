@@ -186,7 +186,7 @@
   </div>
 </div>
 </form>
-<script>
+<script nonce="{{ nonce }}">
   (function(){
     function rnd(n, alphabet){ var a = new Uint32Array(n); crypto.getRandomValues(a); var out = '';
       for (var i = 0; i < n; i++) out += alphabet[a[i] % alphabet.length]; return out; }

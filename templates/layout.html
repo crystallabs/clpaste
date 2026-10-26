@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="/static/bootstrap.min.css">
   <link rel="stylesheet" href="/static/app.css">
   {% block head_extra %}{% endblock %}
-  <script>
+  <script nonce="{{ nonce }}">
     (function(){ if (document.documentElement.getAttribute('data-bs-theme') === 'auto') {
       document.documentElement.setAttribute('data-bs-theme',
         window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); } })();
@@ -48,7 +48,7 @@
   {% if flash %}<div class="alert alert-{{ flash_kind | default('info') }}">{{ flash }}</div>{% endif %}
   {% block content %}{% endblock %}
 </main>
-<script>
+<script nonce="{{ nonce }}">
   (function(){ var f=document.getElementById('openform'), i=f.querySelector('input'), b=f.querySelector('button');
     function chk(){ b.disabled = i.value.replace(/[^0-9]/g,'').length !== {{ id_digits }}; }
     i.addEventListener('input', chk); chk(); })();
