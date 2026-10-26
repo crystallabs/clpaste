@@ -1,0 +1,124 @@
+module Clpaste
+  # Sign-in: HTTP basic auth, the OIDC web flow and the CLI token handshake.
+  class Server
+    def self.basic_enabled? : Bool
+      !Superconf.admin_password.empty?
+    end
+
+    # `Authorization: Basic …` with the configured admin credentials grants an
+    # admin identity on any route (browser, curl, CLI token-less use).
+    private def basic_identity(auth : String?) : Identity?
+      return unless auth && auth.starts_with?("Basic ") && self.class.basic_enabled?
+      user, _, pw = Base64.decode_string(auth[6..].strip).partition(':')
+      ok = Crypto.constant_equal?(user, Superconf.admin_user) & Crypto.constant_equal?(pw, Superconf.admin_password)
+      ok ? Identity.new("#{user}@local", user, true, false) : nil
+    rescue
+      nil
+    end
+
+    # What to do with a guest request that needs a login: basic-auth
+    # challenge for admin pages (or whenever OIDC is absent), else OIDC.
+    private def unauthenticated(req : Req)
+      if self.class.basic_enabled? && (req.path.starts_with?("/admin") || req.path == "/login" || !@oidc.configured?)
+        req.response.headers["WWW-Authenticate"] = %(Basic realm="#{Superconf.site_name} admin", charset="UTF-8")
+        hint = @oidc.configured? ? "Enter the admin credentials, or sign in with your organisation account via /login." : "Enter the admin credentials."
+        message(req, "Sign in", hint, 401)
+      elsif @oidc.configured?
+        redirect(req, "/login?next=#{URI.encode_www_form(req.request.resource)}")
+      else
+        message(req, "No sign-in method", "Neither OIDC nor an admin password is configured on this server.", 503, "danger")
+      end
+    end
+
+    # ---- auth ---------------------------------------------------------------
+
+    private def login(req : Req)
+      if req.identity
+        return redirect(req, safe_next(req.query("next")))
+      end
+      if !@oidc.configured? || req.query("basic")
+        return unauthenticated(req)
+      end
+      state = Crypto.token(16)
+      nonce = Crypto.token(16)
+      redirect_uri = req.url!("/auth/callback")
+      @state_lock.synchronize do
+        prune_tracked if @pending.size >= MAX_TRACKED
+        raise Service::Error.new("rate_limited", "Too many pending logins; try again in a few minutes") if @pending.size >= MAX_TRACKED
+        @pending[state] = Pending.new(nonce, safe_next(req.query("next")), redirect_uri, Time.utc)
+      end
+      redirect(req, @oidc.authorize_url(state, nonce, redirect_uri))
+    end
+
+    private def callback(req : Req)
+      state = req.query("state").to_s
+      code = req.query("code").to_s
+      pending = @state_lock.synchronize { @pending.delete(state) }
+      pending = nil if pending && pending.created_at < Time.utc - PENDING_TTL
+      if pending.nil? || code.empty?
+        return message(req, "Login failed", req.query("error_description") || "Invalid or expired login state. Please try again.", 400, "danger")
+      end
+      user = begin
+        @oidc.exchange(code, pending.nonce, pending.redirect_uri)
+      rescue e
+        Log.warn(exception: e) { "OIDC exchange failed" }
+        return message(req, "Login failed", e.message.to_s, 502, "danger")
+      end
+      admin = Config.admin?(user.email, user.claims)
+      s = @repo.create_session("web", user.email, user.name, admin, Superconf.session_ttl, req.ua.to_s[0, 60])
+      req.response.cookies << HTTP::Cookie.new(COOKIE, s.id, path: "/", http_only: true, secure: req.https?,
+        samesite: HTTP::Cookie::SameSite::Lax, expires: s.expires_at)
+      Log.info { "login #{user.email}#{admin ? " (admin)" : ""} from #{req.ip}" }
+      redirect(req, pending.next)
+    end
+
+    private def logout(req : Req)
+      if s = req.session
+        @repo.delete_session(s.id)
+      end
+      req.response.cookies << HTTP::Cookie.new(COOKIE, "", path: "/", http_only: true, expires: Time.unix(0))
+      redirect(req, "/")
+    end
+
+    # ---- CLI login handshake ------------------------------------------------
+
+    private def cli_auth(req : Req)
+      identity = req.identity || return redirect(req, "/login?next=#{URI.encode_www_form(req.request.resource)}")
+      challenge = req.query("challenge").to_s
+      state = req.query("state").to_s
+      port = req.query("port").to_s.to_i? || 0
+      if challenge.size < 32 || state.empty?
+        return message(req, "Bad request", "Missing CLI login parameters.", 400, "danger")
+      end
+      code = Crypto.token(24)
+      @state_lock.synchronize do
+        prune_tracked if @cli_codes.size >= MAX_TRACKED
+        raise Service::Error.new("rate_limited", "Too many pending CLI logins; try again in a few minutes") if @cli_codes.size >= MAX_TRACKED
+        @cli_codes[code] = CliCode.new(challenge, identity.email, identity.name, identity.admin?, Time.utc)
+      end
+      if port > 0
+        redirect(req, "http://127.0.0.1:#{port}/callback?code=#{code}&state=#{URI.encode_www_form(state)}")
+      else
+        render(req, "cli_code.html", {"title" => "CLI login", "code" => code})
+      end
+    end
+
+    private def cli_token(req : Req)
+      body = begin
+        JSON.parse(req.request.body.try(&.gets_to_end) || "{}")
+      rescue JSON::ParseException
+        return json_error(req.ctx, "invalid", "Malformed JSON body")
+      end
+      code = body["code"]?.try(&.as_s?).to_s
+      verifier = body["verifier"]?.try(&.as_s?).to_s
+      label = body["label"]?.try(&.as_s?).to_s[0, 60]
+      entry = @state_lock.synchronize { @cli_codes.delete(code) }
+      if entry.nil? || Time.utc - entry.created_at > 5.minutes || !Crypto.constant_equal?(Crypto.sha256_b64url(verifier), entry.challenge)
+        return json_error(req.ctx, "forbidden", "Invalid or expired login code")
+      end
+      s = @repo.create_session("token", entry.email, entry.name, entry.admin, Superconf.token_ttl, label)
+      Log.info { "cli token issued to #{entry.email} (#{label})" }
+      json(req.ctx, {"token" => s.id, "email" => s.email, "name" => s.name, "admin" => s.admin?, "expires_at" => s.expires_at.to_rfc3339})
+    end
+  end
+end
