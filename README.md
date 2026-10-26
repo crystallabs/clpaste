@@ -256,8 +256,8 @@ Notable ones:
   to `127.0.0.1:<port>/callback?code=…`. The CLI exchanges the one-time
   code plus the PKCE-style verifier for a bearer token (`token_ttl`). With
   `--no-browser` the server shows the code on a page instead.
-* **OIDC** uses discovery and the authorization-code flow over the
-  back-channel; the id_token comes straight from the token endpoint over
+* **OIDC** uses discovery and the authorization-code flow with PKCE over
+  the back-channel; the id_token comes straight from the token endpoint over
   TLS, so its `iss`/`aud`/`exp`/`nonce` are validated and identity is
   confirmed via `userinfo` (OIDC Core §3.1.3.7 permits skipping signature
   verification in this case).

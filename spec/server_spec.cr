@@ -9,6 +9,7 @@ class FakeIdP
   property groups = [] of String
   @server : HTTP::Server
   @nonce = ""
+  @challenge = ""
 
   def initialize
     @server = HTTP::Server.new { |ctx| handle(ctx) }
@@ -33,11 +34,14 @@ class FakeIdP
     when "/authorize"
       q = r.query_params
       @nonce = q["nonce"]
+      q["code_challenge_method"].should eq("S256")
+      @challenge = q["code_challenge"]
       ctx.response.status_code = 302
       ctx.response.headers["Location"] = "#{q["redirect_uri"]}?code=CODE123&state=#{q["state"]}"
     when "/token"
       body = URI::Params.parse(r.body.try(&.gets_to_end) || "")
       body["code"].should eq("CODE123")
+      Clpaste::Crypto.sha256_b64url(body["code_verifier"]).should eq(@challenge) # PKCE
       r.headers["Authorization"]?.to_s.should start_with("Basic ")
       payload = {"iss" => @issuer, "aud" => "cid", "exp" => (Time.utc + 5.minutes).to_unix, "nonce" => @nonce,
                  "sub" => "u1", "email" => @email, "name" => @name}.to_json

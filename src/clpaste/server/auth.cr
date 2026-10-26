@@ -41,9 +41,10 @@ module Clpaste
       end
       state = Crypto.token(16)
       nonce = Crypto.token(16)
+      verifier = Crypto.token(32)
       redirect_uri = req.url!("/auth/callback")
       authorize_url = begin
-        @oidc.authorize_url(state, nonce, redirect_uri)
+        @oidc.authorize_url(state, nonce, redirect_uri, verifier)
       rescue e
         Log.warn(exception: e) { "OIDC discovery failed" }
         return message(req, "Sign-in unavailable", "The identity provider could not be reached. Please try again later.", 502, "danger")
@@ -51,7 +52,7 @@ module Clpaste
       @state_lock.synchronize do
         prune_tracked if @pending.size >= MAX_TRACKED
         raise Service::Error.new("rate_limited", "Too many pending logins; try again in a few minutes") if @pending.size >= MAX_TRACKED
-        @pending[state] = Pending.new(nonce, safe_next(req.query("next")), redirect_uri, Time.utc)
+        @pending[state] = Pending.new(nonce, verifier, safe_next(req.query("next")), redirect_uri, Time.utc)
       end
       redirect(req, authorize_url)
     end
@@ -65,7 +66,7 @@ module Clpaste
         return message(req, "Login failed", req.query("error_description") || "Invalid or expired login state. Please try again.", 400, "danger")
       end
       user = begin
-        @oidc.exchange(code, pending.nonce, pending.redirect_uri)
+        @oidc.exchange(code, pending.nonce, pending.redirect_uri, pending.verifier)
       rescue e
         Log.warn(exception: e) { "OIDC exchange failed" }
         return message(req, "Login failed", e.message.to_s, 502, "danger")

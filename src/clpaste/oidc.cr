@@ -61,7 +61,10 @@ module Clpaste
 
     # redirect_uri is the absolute callback URL for the site the browser is
     # on; the same value must be sent again to exchange the resulting code.
-    def authorize_url(state : String, nonce : String, redirect_uri : String) : String
+    # verifier is the PKCE code verifier (RFC 7636); its S256 challenge goes
+    # here and the verifier itself to the token endpoint, which binds the
+    # code to this server even though the client secret already does.
+    def authorize_url(state : String, nonce : String, redirect_uri : String, verifier : String) : String
       params = URI::Params.build do |query|
         query.add "response_type", "code"
         query.add "client_id", @client_id
@@ -69,16 +72,19 @@ module Clpaste
         query.add "scope", @scopes
         query.add "state", state
         query.add "nonce", nonce
+        query.add "code_challenge", Crypto.sha256_b64url(verifier)
+        query.add "code_challenge_method", "S256"
       end
       ep = discovery.authorization_endpoint
       ep + (ep.includes?('?') ? "&" : "?") + params
     end
 
-    def exchange(code : String, nonce : String, redirect_uri : String) : User
+    def exchange(code : String, nonce : String, redirect_uri : String, verifier : String) : User
       form = URI::Params.build do |query|
         query.add "grant_type", "authorization_code"
         query.add "code", code
         query.add "redirect_uri", redirect_uri
+        query.add "code_verifier", verifier
         if @auth_method == "post"
           query.add "client_id", @client_id
           query.add "client_secret", @client_secret
