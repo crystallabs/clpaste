@@ -52,6 +52,7 @@ module Superconf
   option "rate_limit", 10, description: "Max view attempts per client IP per minute for non-admins (admins are exempt; 0 = unlimited)"
   option "sweep_interval", 1.hour, description: "How often expired pastes are purged"
   option "ticket_ttl", 30.minutes, description: "How long attachment download links stay valid after a successful web view"
+  option "ticket_cache_size", 256_i64 * 1024 * 1024, description: "Memory ceiling in bytes for the attachments held for download links; the soonest-expiring links are dropped first (0 = unlimited)"
   option "session_ttl", 12.hours, description: "Web session lifetime"
   option "token_ttl", 90.days, description: "CLI token lifetime"
   option "cli_header", "X-Clpaste-Client", description: "Header a CLI client must send to view cli-only pastes"

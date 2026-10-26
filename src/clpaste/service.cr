@@ -19,9 +19,16 @@ module Clpaste
     getter repo : Repo
     getter master : Bytes
     @lock = Mutex.new
-    @tickets = {} of String => Ticket
 
-    record Ticket, paste_id : String, body : Body, expires_at : Time
+    # Attachment download links. A web view that passed the gate gets a
+    # token valid for ticket_ttl; the decrypted body has to stay in memory
+    # meanwhile, so it is held once per paste (every ticket for the paste
+    # shares it) and the total is capped by ticket_cache_size, dropping the
+    # soonest-expiring tickets when a new body would not fit.
+    record Ticket, paste_id : String, expires_at : Time
+    record Cached, body : Body, size : Int64
+    @tickets = {} of String => Ticket # token => ticket
+    @bodies = {} of String => Cached  # paste id => body shared by its tickets
 
     record Input,
       title : String?,
@@ -383,22 +390,44 @@ module Clpaste
         end
         @repo.purge_sessions
         @tickets.reject! { |_, ticket| ticket.expires_at <= now }
+        prune_bodies
       end
     end
 
     # ---- attachment tickets -------------------------------------------------
 
     private def issue_ticket(id : String, body : Body) : String
+      size = body.files.sum(&.data.size.to_i64)
+      unless @bodies.has_key?(id)
+        limit = Superconf.ticket_cache_size
+        while limit > 0 && !@tickets.empty? && ticket_cache_bytes + size > limit
+          _, oldest = @tickets.min_by { |_, ticket| ticket.expires_at }
+          @tickets.reject! { |_, ticket| ticket.paste_id == oldest.paste_id }
+          @bodies.delete(oldest.paste_id)
+        end
+        @bodies[id] = Cached.new(body, size)
+      end
       t = Crypto.token(24)
-      @tickets[t] = Ticket.new(id, body, Time.utc + Superconf.ticket_ttl)
+      @tickets[t] = Ticket.new(id, Time.utc + Superconf.ticket_ttl)
       t
+    end
+
+    # Drops bodies no live ticket refers to any more.
+    private def prune_bodies
+      live = @tickets.values.map(&.paste_id).to_set
+      @bodies.reject! { |id, _| !live.includes?(id) }
+    end
+
+    # Attachment bytes currently held for download links.
+    def ticket_cache_bytes : Int64
+      @bodies.sum { |_, cached| cached.size }
     end
 
     def ticket(token : String, paste_id : String) : Body?
       @lock.synchronize do
         t = @tickets[token]? || return
         return if t.paste_id != paste_id || t.expires_at <= Time.utc
-        t.body
+        @bodies[paste_id]?.try(&.body)
       end
     end
 

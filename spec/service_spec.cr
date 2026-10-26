@@ -122,6 +122,25 @@ describe Clpaste::Service do
     t = must(r.ticket)
     must(svc.ticket(t, c.id)).files.first.name.should eq("a.bin")
     svc.ticket(t, "0000000000").should be_nil
+    # Tickets for the same paste share one body in memory.
+    svc.view_uncounted(c.id, sreq(alice), "user_view", true)
+    svc.ticket_cache_bytes.should eq(5000)
+  end
+
+  it "caps the memory held for download links" do
+    svc = Clpaste::Service.new(fresh_repo("svc"), MASTER)
+    Superconf.ticket_cache_size = 12_000
+    ids = (1..3).map do |i|
+      files = [Clpaste::Attachment.new("#{i}.bin", "application/octet-stream", Bytes.new(5000))]
+      svc.create(input("", files: files, visibility: "public"), alice, sreq(alice)).id
+    end
+    tickets = ids.map { |id| must(svc.retrieve(id, sreq(nil), true).ticket) }
+    svc.ticket_cache_bytes.should eq(10_000)
+    svc.ticket(tickets[0], ids[0]).should be_nil # evicted to make room for the third
+    must(svc.ticket(tickets[1], ids[1])).files.first.name.should eq("2.bin")
+    must(svc.ticket(tickets[2], ids[2])).files.first.name.should eq("3.bin")
+  ensure
+    Superconf.ticket_cache_size = 256_i64 * 1024 * 1024
   end
 
   it "deletes every trace per the deletion rule" do

@@ -381,6 +381,7 @@ Server options (flags for `clpaste serve`; also environment variables, or keys i
   --site-name VALUE                             CLPASTE_SITE_NAME                  Site name shown in the UI [default: clpaste]
   --sweep-interval VALUE                        CLPASTE_SWEEP_INTERVAL             How often expired pastes are purged [default: 3600]
   --theme-dir VALUE                             CLPASTE_THEME_DIR                  Directory overriding built-in templates (*.html) and static files (static/*) [default: empty]
+  --ticket-cache-size VALUE                     CLPASTE_TICKET_CACHE_SIZE          Memory ceiling in bytes for the attachments held for download links; the soonest-expiring links are dropped first (0 = unlimited) [default: 268435456]
   --ticket-ttl VALUE                            CLPASTE_TICKET_TTL                 How long attachment download links stay valid after a successful web view [default: 1800]
   --token-ttl VALUE                             CLPASTE_TOKEN_TTL                  CLI token lifetime [default: 7776000]
   --trusted-proxies VALUE                       CLPASTE_TRUSTED_PROXIES            Comma-separated IPs/CIDRs whose X-Forwarded-For is trusted [default: empty]
