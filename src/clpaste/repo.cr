@@ -89,13 +89,21 @@ module Clpaste
     end
 
     # Adds a column to an existing table; false when it is already there.
-    # Neither driver offers IF NOT EXISTS for this on every version.
+    # Neither driver offers IF NOT EXISTS for this on every version, and
+    # matching the error text would depend on the server's locale.
     private def add_column(table : String, column : String) : Bool
+      return false if column?(table, column.split(' ').first)
       @db.exec "ALTER TABLE #{table} ADD COLUMN #{column}"
       true
-    rescue ex : Exception
-      raise ex unless ex.message.to_s =~ /duplicate column|already exists/i
-      false
+    end
+
+    private def column?(table : String, name : String) : Bool
+      names = if @pg
+                @db.query_all "SELECT column_name FROM information_schema.columns WHERE table_name = $1", table, as: String
+              else
+                @db.query_all "SELECT name FROM pragma_table_info(?)", table, as: String
+              end
+      names.includes?(name)
     end
 
     # ---- pastes -------------------------------------------------------------
