@@ -194,7 +194,7 @@ describe Clpaste::Service do
     svc.repo.deletable_ids(Time.utc + 3.hours).should be_empty
     svc.backfill_delete_at!
     svc.repo.deletable_ids(Time.utc + 3.hours).sort.should eq([b.id, d.id].sort)
-    svc.repo.db.exec "UPDATE pastes SET delete_at = ? WHERE id = ?", Time.utc.to_unix, d.id
+    svc.repo.set_delete_at(d.id, Time.utc)
     svc.sweep
     svc.meta_for(d.id).should be_nil
     svc.meta_for(b.id).should_not be_nil
