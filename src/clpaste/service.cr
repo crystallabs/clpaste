@@ -72,6 +72,21 @@ module Clpaste
       ua : String?
 
     def initialize(@repo : Repo, @master : Bytes)
+      backfill_delete_at! if @repo.needs_delete_at_backfill?
+    end
+
+    # One-time migration: copies the deletion deadline out of the metadata
+    # of pastes stored before delete_at became a column.
+    def backfill_delete_at!
+      n = 0
+      @repo.all_pastes.each do |row|
+        due = open_meta(row).delete_at || next
+        @repo.set_delete_at(row.id, due)
+        n += 1
+      rescue e
+        Log.error(exception: e) { "backfill: could not read #{row.id}" }
+      end
+      Log.info { "copied the deletion deadline of #{n} paste(s) into the delete_at column" } if n > 0
     end
 
     # ---- helpers ------------------------------------------------------------
@@ -252,7 +267,7 @@ module Clpaste
           expire_locked(id, meta, "view limit reached", req, log_it: false, delete_due: false)
           expired_now = true
         else
-          @repo.update_meta(id, seal_meta(id, meta))
+          @repo.update_meta(id, seal_meta(id, meta), meta.delete_at)
         end
         log(id, "view", meta, req, "views=#{meta.views}#{expired_now ? " (last)" : ""}")
         @repo.log(id, "expired", nil, nil, nil, "system", "view limit reached") if expired_now
@@ -334,7 +349,7 @@ module Clpaste
         residual.delete_at = now + (h * 3600).seconds
       end
       meta.delete_at = residual.delete_at
-      @repo.expire_paste(id, seal_meta(id, residual))
+      @repo.expire_paste(id, seal_meta(id, residual), residual.delete_at)
       if log_it
         if req
           log(id, "expired", meta, req, reason)
@@ -382,12 +397,13 @@ module Clpaste
         rescue e
           Log.error(exception: e) { "sweep: failed to expire #{id}" }
         end
-        now = Time.utc
-        @repo.all_pastes.each do |row|
-          delete_if_due(row.id, open_meta(row), now)
+        @repo.deletable_ids.each do |id|
+          @repo.delete_paste(id)
+          Log.info { "paste #{id} deleted (deadline reached)" }
         rescue e
-          Log.error(exception: e) { "sweep: failed to delete #{row.id}" }
+          Log.error(exception: e) { "sweep: failed to delete #{id}" }
         end
+        now = Time.utc
         @repo.purge_sessions
         @tickets.reject! { |_, ticket| ticket.expires_at <= now }
         prune_bodies

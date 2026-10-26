@@ -210,13 +210,14 @@ Notable ones:
 * **IDs** are random decimal numbers (9 digits by default), shown as
   `123-456-789`; dashes and spaces are ignored on input, anywhere.
 * **Storage** is deliberately opaque: `pastes(id, state, created_at,
-  expires_at, meta, body)`. `meta` is JSON (settings, hashed PIN, wrapped
+  expires_at, delete_at, meta, body)`. `meta` is JSON (settings, hashed PIN, wrapped
   key, counters) encrypted with the master key; `body` is JSON (text +
   base64 attachments) encrypted with a per-paste random key. The key is
   wrapped with the master key — or with a PBKDF2-derived key when the paste
   has a password, in which case nobody without the password can read it, admins
-  included. Only `state` and `expires_at` are queryable; everything else is
-  parsed in the app, so SQLite and PostgreSQL behave identically.
+  included. Only `state`, `expires_at` and `delete_at` are queryable;
+  everything else is parsed in the app, so SQLite and PostgreSQL behave
+  identically.
 * **Viewing** (`/p/ID`, `/api/pastes/ID`) checks, in order: already expired?
   past its time limit? CLI-only? IP allowed? login/admin/email required? PIN? password? Then
   the view is counted, the paste expires if the limit is reached, and

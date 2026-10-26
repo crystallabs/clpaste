@@ -4,14 +4,19 @@ require "pg"
 
 module Clpaste
   # Thin persistence layer. Schema is deliberately opaque: id + state +
-  # expiry (queryable) + encrypted metadata + encrypted body. Everything else
-  # is parsed in-app. Times are stored as epoch seconds so both drivers
-  # behave identically.
+  # expiry + deletion deadline (queryable) + encrypted metadata + encrypted
+  # body. Everything else is parsed in-app. Times are stored as epoch
+  # seconds so both drivers behave identically.
   class Repo
     getter db : DB::Database
+    getter url : String
     getter? pg : Bool
+    # True when this open added the delete_at column to an existing table:
+    # rows from before carry their deadline in the metadata only, and the
+    # service copies it over (Service#backfill_delete_at!).
+    getter? needs_delete_at_backfill = false
 
-    def initialize(url : String)
+    def initialize(@url : String)
       @pg = url.starts_with?("postgres")
       @db = DB.open(url)
       migrate!
@@ -39,11 +44,14 @@ module Clpaste
           state      TEXT NOT NULL,
           created_at BIGINT NOT NULL,
           expires_at BIGINT,
+          delete_at  BIGINT,
           meta       #{blob} NOT NULL,
           body       #{blob}
         )
         SQL
       @db.exec "CREATE INDEX IF NOT EXISTS pastes_expiry ON pastes (state, expires_at)"
+      @needs_delete_at_backfill = add_column("pastes", "delete_at BIGINT")
+      @db.exec "CREATE INDEX IF NOT EXISTS pastes_delete ON pastes (delete_at)"
       @db.exec <<-SQL
         CREATE TABLE IF NOT EXISTS log (
           id        #{serial},
@@ -80,6 +88,16 @@ module Clpaste
         SQL
     end
 
+    # Adds a column to an existing table; false when it is already there.
+    # Neither driver offers IF NOT EXISTS for this on every version.
+    private def add_column(table : String, column : String) : Bool
+      @db.exec "ALTER TABLE #{table} ADD COLUMN #{column}"
+      true
+    rescue ex : Exception
+      raise ex unless ex.message.to_s =~ /duplicate column|already exists/i
+      false
+    end
+
     # ---- pastes -------------------------------------------------------------
 
     record Row, id : String, state : String, created_at : Time, expires_at : Time?, meta : Bytes, body : Bytes?
@@ -103,14 +121,21 @@ module Clpaste
         as: {String, String, Int64, Int64?, Bytes, Bytes?}).try { |cols| row(*cols) }
     end
 
-    def update_meta(id : String, meta : Bytes)
-      @db.exec q("UPDATE pastes SET meta = ? WHERE id = ?"), meta, id
+    # delete_at mirrors the deadline inside the metadata so the sweep can
+    # find due pastes without decrypting every row.
+    def update_meta(id : String, meta : Bytes, delete_at : Time?)
+      @db.exec q("UPDATE pastes SET meta = ?, delete_at = ? WHERE id = ?"), meta, delete_at.try(&.to_unix), id
     end
 
-    def expire_paste(id : String, residual_meta : Bytes)
+    def set_delete_at(id : String, delete_at : Time?)
+      @db.exec q("UPDATE pastes SET delete_at = ? WHERE id = ?"), delete_at.try(&.to_unix), id
+    end
+
+    def expire_paste(id : String, residual_meta : Bytes, delete_at : Time?)
       @db.transaction do |txn|
         cnn = txn.connection
-        cnn.exec q("UPDATE pastes SET state = 'expired', body = NULL, expires_at = NULL, meta = ? WHERE id = ?"), residual_meta, id
+        cnn.exec q("UPDATE pastes SET state = 'expired', body = NULL, expires_at = NULL, meta = ?, delete_at = ? WHERE id = ?"),
+          residual_meta, delete_at.try(&.to_unix), id
         cnn.exec q("DELETE FROM attempts WHERE paste_id = ?"), id
       end
     end
@@ -128,6 +153,10 @@ module Clpaste
 
     def expired_ids(now : Time = Time.utc) : Array(String)
       @db.query_all q("SELECT id FROM pastes WHERE state = 'live' AND expires_at IS NOT NULL AND expires_at <= ?"), now.to_unix, as: String
+    end
+
+    def deletable_ids(now : Time = Time.utc) : Array(String)
+      @db.query_all q("SELECT id FROM pastes WHERE delete_at IS NOT NULL AND delete_at <= ?"), now.to_unix, as: String
     end
 
     # Bodies are not fetched (Row#body is nil): the pastes list and the

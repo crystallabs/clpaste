@@ -186,6 +186,28 @@ describe Clpaste::Service do
     svc.expire(e.id, "expired by spec", sreq(alice))
     svc.sweep
     must(svc.meta_for(e.id))[0].state.should eq("expired")
+
+    # The sweep finds due pastes through the delete_at column; a deadline
+    # that is only inside the metadata (pre-column rows) is backfilled.
+    svc.repo.deletable_ids(Time.utc + 3.hours).sort.should eq([b.id, d.id].sort)
+    svc.repo.db.exec "UPDATE pastes SET delete_at = NULL"
+    svc.repo.deletable_ids(Time.utc + 3.hours).should be_empty
+    svc.backfill_delete_at!
+    svc.repo.deletable_ids(Time.utc + 3.hours).sort.should eq([b.id, d.id].sort)
+    svc.repo.db.exec "UPDATE pastes SET delete_at = ? WHERE id = ?", Time.utc.to_unix, d.id
+    svc.sweep
+    svc.meta_for(d.id).should be_nil
+    svc.meta_for(b.id).should_not be_nil
+  end
+
+  it "adds the delete_at column to databases from before it existed" do
+    repo = fresh_repo("old")
+    repo.needs_delete_at_backfill?.should be_false
+    repo.db.exec "DROP INDEX pastes_delete"
+    repo.db.exec "ALTER TABLE pastes DROP COLUMN delete_at"
+    repo.close
+    Clpaste::Repo.new(repo.url).needs_delete_at_backfill?.should be_true
+    Clpaste::Repo.new(repo.url).needs_delete_at_backfill?.should be_false
   end
 
   it "validates input" do
