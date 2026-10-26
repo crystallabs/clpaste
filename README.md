@@ -175,7 +175,8 @@ curl -H 'X-Clpaste-Pin: 4321' https://paste.example.com/api/pastes/123456789
 
 Every option is available as an env var (`CLPASTE_<KEY>`), a flag
 (`--<key>`), and a key in `~/.config/clpaste/config.yml` (or `--config FILE`);
-`clpaste config` prints the effective values with their sources. The full
+`clpaste config` prints the effective values with their sources (secrets
+masked). The full
 list with defaults is in [`clpaste --help`](#reference-clpaste---help) below.
 Notable ones:
 

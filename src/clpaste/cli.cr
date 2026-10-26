@@ -72,7 +72,7 @@ module Clpaste
       case cmd
       when "serve"  then serve
       when "keygen" then puts Crypto.generate_master_key
-      when "config" then Superconf.dump(STDOUT, Superconf::Format::Pretty)
+      when "config" then config
       when "login"  then login
       when "logout" then logout
       when "whoami" then whoami
@@ -87,6 +87,31 @@ module Clpaste
     rescue e : Fail
       STDERR.puts "error: #{e.message}"
       exit 1
+    end
+
+    # Options whose values `clpaste config` masks.
+    SECRET_KEYS = %w[master_key admin_password oidc.client_secret pg.password pg.superuser_password]
+
+    # Superconf's pretty dump (key, value, source) with secrets masked:
+    # the command exists to check a deployment, and its output tends to end
+    # up in tickets and chat.
+    private def config
+      rows = [] of {String, String, String}
+      Superconf.each do |opt|
+        next if opt.alias_target
+        value = opt.stringify
+        origin = opt.origin # quotes the value again for env/flag sources
+        if SECRET_KEYS.includes?(opt.key) && !value.empty?
+          origin = origin.gsub(value, "…")
+          value = "(set, #{value.size} chars)"
+        end
+        rows << {opt.key, value, origin}
+      end
+      kw = {rows.max_of(&.[0].size), "OPTION".size}.max
+      vw = {rows.max_of(&.[1].size), "VALUE".size}.max
+      puts "#{"OPTION".ljust(kw)}  #{"VALUE".ljust(vw)}  SOURCE"
+      puts "#{"-" * kw}  #{"-" * vw}  ------"
+      rows.each { |key, value, origin| puts "#{key.ljust(kw)}  #{value.ljust(vw)}  #{origin}" }
     end
 
     # ---- server ---------------------------------------------------------------
