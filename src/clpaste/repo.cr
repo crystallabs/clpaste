@@ -161,7 +161,7 @@ module Clpaste
 
     # Bodies are not fetched (Row#body is nil): the pastes list only needs
     # the metadata, and bodies can be huge. Newest first.
-    def all_pastes(limit : Int32? = nil, offset : Int32 = 0) : Array(Row)
+    def all_pastes(limit : Int32? = nil, offset : Int64 = 0) : Array(Row)
       sql = "SELECT id, state, created_at, expires_at, meta FROM pastes ORDER BY created_at DESC, id"
       sql += " LIMIT #{limit} OFFSET #{offset}" if limit
       @db.query_all(q(sql), as: {String, String, Int64, Int64?, Bytes}).map { |cols| row(*cols, nil) }

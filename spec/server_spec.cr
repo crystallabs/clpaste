@@ -255,8 +255,16 @@ describe Clpaste::Server do
       p1.should contain(%(href="/pastes?page=2"))
       root.get("/pastes?page=#{total}").body.scan(/data-href=/).size.should eq(1)
       root.get("/pastes?page=#{total + 1}").body.should contain("Nothing to show")
-      # Users' lists are filtered after decrypting, then paged the same way.
-      bob.get("/pastes").body.scan(/data-href=/).size.should eq(1)
+      root.get("/pastes?page=99999999999").body.should contain("Nothing to show") # clamped, not overflowed
+      # Users' lists are filtered after decrypting, then paged the same way:
+      # bob sees the two team pastes, one per page.
+      alice.multipart("/paste", {"text" => "for the team too", "visibility" => "private", "pin_enabled" => "", "team_meta" => "on", "ttl_hours" => "2"})
+      b1 = bob.get("/pastes").body
+      b1.scan(/data-href=/).size.should eq(1)
+      b1.should contain("Page 1 of 2")
+      b1.should_not contain(Clpaste::Ids.format(id_private))
+      bob.get("/pastes?page=2").body.scan(/data-href=/).size.should eq(1)
+      bob.get("/pastes?page=3").body.should contain("Nothing to show")
     ensure
       Superconf.list_page_size = 100
     end

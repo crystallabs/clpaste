@@ -10,14 +10,15 @@ module Clpaste
       identity = require_user(req)
       admin = identity.admin?
       size = Superconf.list_page_size
-      page = {req.query("page").try(&.to_i?) || 1, 1}.max
+      page = (req.query("page").try(&.to_i64?) || 1_i64).clamp(1_i64, 1_000_000_i64).to_i
+      offset = (page - 1).to_i64 * size
       if admin && size > 0
         total = @svc.count
-        rows = @svc.list_all(size, (page - 1) * size)
+        rows = @svc.list_all(size, offset)
       else
         all = @svc.list_all.select { |_, meta| admin || Access.team_meta?(meta, identity) }
         total = all.size.to_i64
-        rows = size > 0 ? (all[(page - 1) * size, size]? || all.class.new) : all
+        rows = size > 0 ? (offset < all.size ? all[offset.to_i, size] : all.class.new) : all
       end
       pages = size > 0 ? {(total + size - 1) // size, 1_i64}.max : 1_i64
       render(req, "list.html", {

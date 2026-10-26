@@ -301,7 +301,7 @@ module Clpaste
       {row, open_meta(row)}
     end
 
-    def list_all(limit : Int32? = nil, offset : Int32 = 0) : Array({Repo::Row, Meta})
+    def list_all(limit : Int32? = nil, offset : Int64 = 0) : Array({Repo::Row, Meta})
       @repo.all_pastes(limit, offset).map { |row| {row, open_meta(row)} }
     end
 
