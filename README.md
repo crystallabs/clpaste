@@ -203,7 +203,8 @@ Notable ones:
 * `show_version` (on) — print the clpaste version in the page footer.
 * `csp` — the `Content-Security-Policy` header sent with every page. The
   default allows only same-origin resources and inline scripts carrying the
-  per-request nonce; loosen it if a theme needs more (empty = no header).
+  per-request nonce (plus the loopback redirect the CLI login form ends in);
+  loosen it if a theme needs more (empty = no header).
 
 ## How it works
 
@@ -353,7 +354,7 @@ Server options (flags for `clpaste serve`; also environment variables, or keys i
   --cli-header VALUE                            CLPASTE_CLI_HEADER                 Header a CLI client must send to view cli-only pastes [default: X-Clpaste-Client]
   --color-mode VALUE                            CLPASTE_COLOR_MODE                 Bootstrap color mode: auto|light|dark [default: auto]
   --credentials-file VALUE                      CLPASTE_CREDENTIALS_FILE           (CLI) Path of the credentials file (default ~/.config/clpaste/credentials.json) [default: empty]
-  --csp VALUE                                   CLPASTE_CSP                        Content-Security-Policy sent with every page; {nonce} is replaced by the per-request script nonce (empty = no header) [default: default-src 'self'; script-src 'nonce-{nonce}'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none']
+  --csp VALUE                                   CLPASTE_CSP                        Content-Security-Policy sent with every page; {nonce} is replaced by the per-request script nonce (empty = no header). form-action includes the loopback address the CLI login form redirects to [default: default-src 'self'; script-src 'nonce-{nonce}'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self' http://127.0.0.1:*; frame-ancestors 'none']
   --db-url VALUE                                CLPASTE_DB_URL                     Database URL (sqlite3://PATH or postgres://user:pass@host/db). Empty = PostgreSQL from PG*/POSTGRES_* vars if any are set, else sqlite3://./clpaste.db [default: empty]
   --default-max-failures VALUE                  CLPASTE_DEFAULT_MAX_FAILURES       Default number of failed PIN/password attempts before expiry (0 = unlimited) [default: 3]
   --default-max-views-private VALUE             CLPASTE_DEFAULT_MAX_VIEWS_PRIVATE  Default maximum views for user/admin pastes (0 = unlimited) [default: 0]
