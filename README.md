@@ -80,7 +80,8 @@ pastes.
 Production, with your identity provider:
 
 ```sh
-export CLPASTE_MASTER_KEY=$(bin/clpaste keygen)
+(umask 077; bin/clpaste keygen > /etc/clpaste.key)    # once; keep a copy, without it every paste is lost
+export CLPASTE_KEY_FILE=/etc/clpaste.key              # or its content in CLPASTE_MASTER_KEY
 export CLPASTE_OIDC_ISSUER=https://login.example.com/realms/main
 export CLPASTE_OIDC_CLIENT_ID=clpaste CLPASTE_OIDC_CLIENT_SECRET=...
 export CLPASTE_ADMIN_EMAILS=you@example.com
@@ -124,8 +125,9 @@ unchanged:
 | `PGSSLMODE` | `disable`/`prefer`/`require` (certificates are never verified; `verify-*` is refused) | `prefer` |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD` | superuser for bootstrap (optional) | `postgres`, — |
 
-Setting any of these (with `CLPASTE_DB_URL` unset) selects PostgreSQL; an
-explicit `CLPASTE_DB_URL=postgres://…` always wins. At startup:
+Setting `PGHOST`, `PGUSER`, `PGDATABASE`, `POSTGRES_USER_PASSWORD` or
+`POSTGRES_PASSWORD` selects PostgreSQL, unless there is a `CLPASTE_DB_URL`,
+which always wins. At startup:
 
 1. if `POSTGRES_PASSWORD` is set, Clpaste connects as the superuser to
    `template1`, creates the app role if missing or converges it
@@ -196,8 +198,9 @@ Notable ones:
   The first admin domain also completes bare account names in email
   restrictions ("bob" means bob@your-first-domain).
 * `default_max_views_public` / `_private` (`1` / unlimited),
-  `default_ttl_hours` (`24`), `default_pin` (on), `default_max_failures`
-  (`3`) — what the form and CLI start with.
+  `default_ttl_hours` (`24`), `default_max_failures` (`3`) — what the form
+  and CLI start with; `default_pin` (on) does the same for the form only
+  (`clpaste put` always sets a PIN unless told `--no-pin`).
 * `base_url` — normally empty (derived from the request); `trusted_proxies`
   — CIDRs whose `X-Forwarded-*` headers are honoured.
 * `theme_dir` — override templates and static files at runtime.
@@ -316,7 +319,7 @@ crystal build src/clpaste.cr -o bin/clpaste
 
 On Debian/Ubuntu the build needs `pkg-config libssl-dev libsqlite3-dev
 libxml2-dev libyaml-dev libpcre2-dev`. A fully static binary is easiest on
-Alpine (see `Dockerfile`).
+Alpine (see `docker/Dockerfile`).
 
 ## License
 
@@ -325,12 +328,12 @@ AGPL-3.0 — see [LICENSE](LICENSE).
 ## Reference: `clpaste --help`
 
 ```
-clpaste 1.0.2 — encrypted paste service
+clpaste 1.1.0 — encrypted paste service
 
 Usage: clpaste <command> [options]
 
 Server:
-  serve                      Run the web/API server (needs --master-key / CLPASTE_MASTER_KEY)
+  serve                      Run the web/API server (generates a master key on first run, unless given one)
   keygen                     Print a fresh random master key
   config                     Dump effective configuration
 
@@ -395,7 +398,7 @@ Server options (flags for `clpaste serve`; also environment variables, or keys i
   --pg-database VALUE                           PGDATABASE                         Database name (default clpaste); created if missing [default: empty]
   --pg-host VALUE                               PGHOST                             PostgreSQL host, or socket directory when it starts with / (default /var/run/postgresql) [default: empty]
   --pg-port VALUE                               PGPORT                             PostgreSQL port [default: 5432]
-  --pg-sslmode VALUE                            PGSSLMODE                          disable|prefer|require|verify-ca|verify-full [default: empty]
+  --pg-sslmode VALUE                            PGSSLMODE                          disable|prefer|require (certificates are not verified) [default: empty]
   --pg-user VALUE                               PGUSER                             PostgreSQL app role (default clpaste) [default: empty]
   --pg-superuser-password VALUE                 POSTGRES_PASSWORD                  If set, the app role (LOGIN CREATEDB, password converged) and the database are created as the superuser at startup [default: empty]
   --pg-superuser VALUE                          POSTGRES_USER                      Superuser role used for bootstrap [default: postgres]
@@ -405,44 +408,53 @@ $ clpaste put --help
 Usage: clpaste put [FILE...] [options]
 Text is read from stdin unless --text is given.
     -t, --text TEXT                  Paste text (instead of stdin)
-    --no-text                        Attach files only, don't read stdin
-    --title T                        Title
-    --guests                         Guest paste: no login needed to view (default)
-    --users                          Viewing requires a signed-in user
-    --admins                         Viewing requires an admin
-    --public                         Alias for --guests
-    --private                        Alias for --users
-    --emails LIST                    Users/Admins only: restrict to these emails, comma-separated (empty = unrestricted)
-    --ips LIST                       Allowed IPs/CIDRs, space-separated (quote the list)
-    --pin PIN                        PIN (4-8 digits; default: random 4-digit PIN)
-    --no-pin                         Disable PIN
-    --password PW                    Password-protect (also hides content from admins)
-    --views N                        Max views (0 = unlimited; server default: unlimited for private, 1 for public)
-    --ttl HOURS                      Expiry in hours (0 = never; default from server)
-    --max-failures N                 Max view (PIN/password) failures before expiry (0 = no limit)
-    --delete-after HOURS             Delete the paste record (incl. audit log) this many hours after expiry (0 = at once; default: never)
-    --delete-on-retrieval            Anchor deletion to views instead: each counted view restarts the timer (0 = delete when viewed)
-    --cli-only                       Viewable only via CLI
-    --team-meta                      Users may see metadata & audit log (server default: off)
-    --no-team-meta                   Hide metadata & audit log from other users
-    --no-author-meta                 Author may not see metadata & audit log (default: may)
-    --author-view                    Author may peek the content (default: not)
-    --no-author-manage               Author may not expire/delete the paste (default: may)
-    --no-admin-meta                  Admins may not see metadata & audit log (default: may)
-    --admin-view                     Admins may peek the content (default: not)
-    --no-admin-manage                Admins may not expire/delete the paste (default: may)
-    --log-ips                        Record viewer IPs in the audit log
-    --json                           Machine-readable output
+        --no-text                    Attach files only, don't read stdin
+        --title T                    Title
+        --guests                     Guest paste: no login needed to view (default)
+        --users                      Viewing requires a signed-in user
+        --admins                     Viewing requires an admin
+        --public                     Alias for --guests
+        --private                    Alias for --users
+        --emails LIST                Users/Admins only: restrict to these emails, comma-separated (empty = unrestricted)
+        --ips LIST                   Allowed IPs/CIDRs, space-separated (quote the list)
+        --pin PIN                    PIN (4-8 digits; default: random 4-digit PIN)
+        --no-pin                     Disable PIN
+        --password PW                Password-protect (also hides content from admins)
+        --views N                    Max views (0 = unlimited; server default: unlimited for private, 1 for public)
+        --ttl HOURS                  Expiry in hours (0 = never; default from server)
+        --max-failures N             Max view (PIN/password) failures before expiry (0 = no limit)
+        --delete-after HOURS         Delete the paste record (incl. audit log) this many hours after expiry (0 = at once; default: never)
+        --delete-on-retrieval        Anchor deletion to views instead: each counted view restarts the timer (0 = delete when viewed)
+        --cli-only                   Viewable only via CLI
+        --team-meta                  Users may see metadata & audit log (server default: off)
+        --no-team-meta               Hide metadata & audit log from other users
+        --no-author-meta             Author may not see metadata & audit log (default: may)
+        --no-author-view             Author may not peek the content (default: may)
+        --author-view                Author may peek the content (the default)
+        --no-author-manage           Author may not expire/delete the paste (default: may)
+        --no-admin-meta              Admins may not see metadata & audit log (default: may)
+        --admin-view                 Admins may peek the content (default: not)
+        --no-admin-manage            Admins may not expire/delete the paste (default: may)
+        --log-ips                    Record viewer IPs in the audit log
+        --json                       Machine-readable output
+        --server URL                 Server to talk to (default: the one from `clpaste login`)
+        --credentials-file FILE      Where the login is stored
+        --cli-header NAME            Header marking CLI requests, if the server uses another
+        --config FILE                Load a YAML/JSON config file
     -h, --help                       Help
 
 $ clpaste get --help
 Usage: clpaste get ID [options]
 Text goes to stdout, status to stderr, attachments to files.
-    --pin PIN                        PIN (prompted if needed)
-    --password PW                    Password (prompted if needed)
+        --pin PIN                    PIN (prompted if needed)
+        --password PW                Password (prompted if needed)
     -o, --out DIR                    Directory for attachments (default .)
     -f, --force                      Overwrite existing files (default: save under a free name)
-    --text-only                      Don't save attachments
-    --json                           Print the raw JSON response
+        --text-only                  Don't save attachments
+        --json                       Print the raw JSON response
+        --server URL                 Server to talk to (default: the one from `clpaste login`)
+        --credentials-file FILE      Where the login is stored
+        --cli-header NAME            Header marking CLI requests, if the server uses another
+        --config FILE                Load a YAML/JSON config file
     -h, --help                       Help
 ```

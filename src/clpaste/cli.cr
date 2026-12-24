@@ -25,7 +25,7 @@ module Clpaste
         Usage: clpaste <command> [options]
 
         Server:
-          serve                      Run the web/API server (needs --master-key / CLPASTE_MASTER_KEY)
+          serve                      Run the web/API server (generates a master key on first run, unless given one)
           keygen                     Print a fresh random master key
           config                     Dump effective configuration
 
