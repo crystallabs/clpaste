@@ -134,12 +134,17 @@ module Clpaste
       name.in?("text", "password") ? value : value.scrub
     end
 
+    # A hundred years: far enough, and well inside what Time can represent.
+    MAX_HOURS = 876_000
+
     # A present, non-empty numeric field must parse and be non-negative:
     # falling back on garbage would silently pick the most permissive
     # setting (no expiry, unlimited views/failures, no deletion).
     private def float!(value : String, label : String) : Float64
       num = value.to_f?
-      raise Service::Error.new("invalid", "#{label} must be a non-negative number") if num.nil? || num < 0
+      # NaN compares false with everything, so it needs its own check.
+      raise Service::Error.new("invalid", "#{label} must be a non-negative number") if num.nil? || num.nan? || num < 0
+      raise Service::Error.new("invalid", "#{label} must be at most #{MAX_HOURS} hours") if num > MAX_HOURS
       num
     end
 

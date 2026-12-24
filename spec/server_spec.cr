@@ -459,6 +459,9 @@ describe Clpaste::Server do
     {
       {"ttl_hours", "24h", "Expiry"},
       {"ttl_hours", "-1", "Expiry"},
+      {"ttl_hours", "nan", "Expiry"},
+      {"ttl_hours", "1e30", "Expiry"},
+      {"delete_after_hours", "1e12", "Delete after"},
       {"max_views", "many", "Max views"},
       {"max_views", "1.5", "Max views"},
       {"max_failures", "x", "Max view failures"},
