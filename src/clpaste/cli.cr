@@ -217,11 +217,17 @@ module Clpaste
       s.rstrip('/')
     end
 
+    private def origin(url : String) : {String?, String?, Int32?}
+      uri = URI.parse(url)
+      scheme = uri.scheme.try(&.downcase)
+      {scheme, uri.host.try(&.downcase), uri.port || URI.default_port(scheme.to_s)}
+    end
+
     # Headers for a request to *server*. The saved token goes along only
     # when that is the server it came from.
     private def client_headers(server : String, auth : Bool = true) : HTTP::Headers
       h = HTTP::Headers{Superconf.cli_header => "clpaste/#{VERSION}", "Accept" => "application/json"}
-      if auth && (c = load_creds) && c.server.rstrip('/') == server.rstrip('/')
+      if auth && (c = load_creds) && origin(c.server) == origin(server)
         h["Authorization"] = "Bearer #{c.token}"
       end
       h
