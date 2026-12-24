@@ -300,7 +300,12 @@ module Clpaste
           expire_locked(id, meta, "time limit reached", req)
           raise expired_error("time limit reached")
         end
-        body = open_body(id, meta, req.ctx.password)
+        body = begin
+          open_body(id, meta, req.ctx.password)
+        rescue e : Error
+          log(id, "denied", meta, req, "#{e.code} (peek)") if e.code == "bad_password"
+          raise e
+        end
         log(id, kind, meta, req)
         ticket = want_ticket && !body.files.empty? ? issue_ticket(id, body) : nil
         Retrieved.new(id, meta, body, false, false, ticket)

@@ -72,6 +72,7 @@ describe Clpaste::Service do
     # admin cannot open without password
     expect_error("need_password") { svc.view_uncounted(c.id, sreq(root), "admin_view", false) }
     expect_error("bad_password") { svc.view_uncounted(c.id, sreq(root, password: "x"), "admin_view", false) }
+    svc.repo.log_for(c.id).last.detail.should eq("bad_password (peek)")
     # correct secrets reset the counter
     svc.retrieve(c.id, sreq(nil, pin: "1234", password: "s3cret"), false).body.text.should eq("hello")
     expect_error("bad_pin") { svc.retrieve(c.id, sreq(nil, pin: "1", password: "s3cret"), false) }
