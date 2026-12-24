@@ -422,6 +422,7 @@ module Clpaste
         @repo.purge_sessions
         @tickets.reject! { |_, ticket| ticket.expires_at <= now }
         prune_bodies
+        @repo.flush_wal
       end
     end
 

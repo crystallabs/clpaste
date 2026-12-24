@@ -236,6 +236,27 @@ describe Clpaste::Service do
     repo.get_body("123456789").should eq("b1".to_slice)
   end
 
+  it "leaves nothing of a deleted paste in the SQLite files" do
+    repo = fresh_repo("trace")
+    next if repo.pg?
+    svc = Clpaste::Service.new(repo, MASTER)
+    # Metadata and body both beyond one page.
+    c = svc.create(input(Random::Secure.hex(20_000), title: Random::Secure.hex(5_000)), alice, sreq(alice))
+    # Samples from all over: any one may straddle a page boundary.
+    samples = {must(repo.get_paste(c.id)).meta, must(repo.get_body(c.id))}.map do |blob|
+      (0..blob.size - 64).step(500).map { |pos| String.new(blob[pos, 64]) }.to_a
+    end
+    path = repo.url.lchop("sqlite3://")
+    traces = -> do
+      data = {path, "#{path}-wal"}.join { |file| File.exists?(file) ? File.read(file) : "" }
+      samples.map(&.count { |sample| data.includes?(sample) })
+    end
+    traces.call.each(&.should(be > 5))
+    svc.delete(c.id)
+    svc.sweep
+    traces.call.should eq({0, 0})
+  end
+
   it "sets busy_timeout on every SQLite connection" do
     repo = fresh_repo("busy")
     next if repo.pg?

@@ -19,12 +19,23 @@ module Clpaste
     def initialize(@url : String)
       @pg = url.starts_with?("postgres")
       @db = DB.open(url)
-      @db.setup_connection { |conn| conn.exec "PRAGMA busy_timeout=5000" } unless @pg
+      unless @pg
+        @db.setup_connection do |conn|
+          conn.exec "PRAGMA busy_timeout=5000"
+          conn.exec "PRAGMA secure_delete=ON" # zero what is deleted, not just unlink it
+        end
+      end
       migrate!
     end
 
     def close
       @db.close
+    end
+
+    # Moves the write-ahead log, which still holds old versions of changed
+    # and deleted rows, into the database file and empties it.
+    def flush_wal
+      @db.exec "PRAGMA wal_checkpoint(TRUNCATE)" unless @pg
     end
 
     # Rewrite `?` placeholders to `$n` for PostgreSQL.
