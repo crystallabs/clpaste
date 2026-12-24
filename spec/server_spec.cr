@@ -152,6 +152,10 @@ describe Clpaste::Server do
   it "logs in via OIDC, creates a paste through the form, retrieves it with PIN, and enforces cli-only" do
     b = Browser.new(base)
     b.login.headers["Location"].should eq("/")
+    {"//evil.example", "/\\evil.example", "/\t/evil.example", "https://evil.example"}.each do |target|
+      b.get("/login?next=#{URI.encode_www_form(target)}").headers["Location"].should eq("/")
+    end
+    b.get("/login?next=/pastes%3Fpage%3D2").headers["Location"].should eq("/pastes?page=2")
     b.get("/").body.should contain("New paste")
 
     r = b.multipart("/paste", {"title" => "hello", "text" => "top secret", "visibility" => "public",

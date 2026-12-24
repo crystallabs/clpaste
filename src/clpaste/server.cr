@@ -317,9 +317,11 @@ module Clpaste
       nil
     end
 
+    # Only a path on this site. Browsers read a backslash as a slash and
+    # drop tabs and newlines, so "/\\host" would go to another site too.
     private def safe_next(s : String?) : String
-      s = s.to_s
-      (s.starts_with?('/') && !s.starts_with?("//")) ? s : "/"
+      s = s.to_s.scrub
+      s =~ /\A\/(?![\/\\])[^\x00-\x20\x7f\\]*\z/ ? s : "/"
     end
 
     private def require_login(req : Req) : Identity
