@@ -155,6 +155,7 @@ describe Clpaste::Server do
     v.headers["Location"].should eq("/p/123-456-789")
     b.get("/view?id=12").status_code.should eq(400)
     b.get("/healthz").body.should eq("ok clpaste #{Clpaste::VERSION} #{Clpaste::GIT_SHA}")
+    HTTP::Client.head("#{base}/healthz").status_code.should eq(200)
     b.get("/pastes").status_code.should eq(302)
     b.get("/api/pastes").status_code.should eq(404)
   end

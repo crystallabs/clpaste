@@ -190,6 +190,7 @@ module Clpaste
       case {m, p.size, p[0]?, p[1]?, p[2]?, p[3]?}
       when {"GET", 0, nil, nil, nil, nil}                                                                    then home(req)
       when {"GET", 1, "healthz", nil, nil, nil}                                                              then text(req.ctx, "ok clpaste #{VERSION} #{GIT_SHA}")
+      when {"HEAD", 1, "healthz", nil, nil, nil}                                                             then req.response.content_type = "text/plain; charset=utf-8"
       when {"GET", 2, "static", String, nil, nil}                                                            then static(req, p[1])
       when {"GET", 1, "login", nil, nil, nil}                                                                then login(req)
       when {"GET", 2, "auth", "callback", nil, nil}                                                          then callback(req)
