@@ -137,7 +137,7 @@ module Clpaste
     end
 
     private def ipkey(meta : Meta, ip : String) : String
-      meta.log_ips? ? ip : "*"
+      meta.log_ips? ? Net.client_key(ip) : "*"
     end
 
     # ---- create -------------------------------------------------------------

@@ -92,6 +92,12 @@ describe Clpaste::Service do
     expect_error("bad_pin") { svc.retrieve(b.id, sreq(nil, ip: "2.2.2.2", pin: "0"), false) }
     expect_error("expired") { svc.retrieve(b.id, sreq(nil, ip: "1.1.1.1", pin: "0"), false) }
     svc.repo.log_for(b.id).compact_map(&.ip).should contain("1.1.1.1")
+
+    # Addresses in one IPv6 /64 are one client.
+    d = svc.create(input(visibility: "public", pin: "1234", max_failures: 2, log_ips: true), alice, sreq(alice))
+    expect_error("bad_pin") { svc.retrieve(d.id, sreq(nil, ip: "2001:db8::1", pin: "0"), false) }
+    expect_error("bad_pin") { svc.retrieve(d.id, sreq(nil, ip: "2001:db8:0:1::1", pin: "0"), false) }
+    expect_error("expired") { svc.retrieve(d.id, sreq(nil, ip: "2001:db8::2", pin: "0"), false) }
   end
 
   it "peek views are uncounted but logged; expiry expires via sweep" do
