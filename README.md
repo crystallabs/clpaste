@@ -438,7 +438,7 @@ Text goes to stdout, status to stderr, attachments to files.
     --pin PIN                        PIN (prompted if needed)
     --password PW                    Password (prompted if needed)
     -o, --out DIR                    Directory for attachments (default .)
-    -f, --force                      Overwrite existing files
+    -f, --force                      Overwrite existing files (default: save under a free name)
     --text-only                      Don't save attachments
     --json                           Print the raw JSON response
     -h, --help                       Help

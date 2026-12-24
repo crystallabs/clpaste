@@ -360,7 +360,7 @@ module Clpaste
         parser.on("--pin PIN", "PIN (prompted if needed)") { |v| pin = v }
         parser.on("--password PW", "Password (prompted if needed)") { |v| password = v }
         parser.on("-o", "--out DIR", "Directory for attachments (default .)") { |v| out_dir = v }
-        parser.on("-f", "--force", "Overwrite existing files") { force = true }
+        parser.on("-f", "--force", "Overwrite existing files (default: save under a free name)") { force = true }
         parser.on("--text-only", "Don't save attachments") { text_only = true }
         parser.on("--json", "Print the raw JSON response") { as_json = true }
         parser.on("-h", "--help", "Help") { puts parser; exit }
@@ -409,18 +409,32 @@ module Clpaste
       files = j["files"].as_a
       unless files.empty? || text_only
         Dir.mkdir_p(out_dir)
+        saved = [] of String
         files.each do |file|
-          name = File.basename(file["name"].as_s)
-          path = File.join(out_dir, name)
-          if File.exists?(path) && !force
-            STDERR.puts "# skipped #{path} (exists; use --force)"
-            next
-          end
+          wanted = File.join(out_dir, File.basename(file["name"].as_s))
+          # Never skip one: this view may have been the last. --force
+          # replaces files from before, not ones saved a moment ago.
+          path = free_path(wanted) { |candidate| saved.includes?(candidate) || (force ? Dir.exists?(candidate) : File.exists?(candidate)) }
           File.write(path, Base64.decode(file["data"].as_s))
-          STDERR.puts "# saved #{path}"
+          saved << path
+          STDERR.puts "# saved #{path}#{path == wanted ? "" : " (#{wanted} is taken)"}"
         end
       end
       STDERR.puts "# #{j["message"]}"
+    end
+
+    # *path* itself, or the first of name.1.ext, name.2.ext, … for which the
+    # block (is it taken?) returns false.
+    private def free_path(path : String, & : String -> Bool) : String
+      ext = File.extname(path)
+      stem = path.rchop(ext)
+      candidate = path
+      n = 0
+      while yield candidate
+        n += 1
+        candidate = "#{stem}.#{n}#{ext}"
+      end
+      candidate
     end
 
     private def parse_json(res : HTTP::Client::Response) : JSON::Any
