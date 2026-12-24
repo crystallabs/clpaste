@@ -117,12 +117,14 @@ module Clpaste
       if spw = Superconf.pg_superuser_password.presence
         begin
           with_db(uri, "template1", Superconf.pg_superuser, spw) do |db|
-            attrs = role_attrs(uri.password.presence || Superconf.pg_password.presence)
+            # PGPASSWORD is what the driver falls back to when logging in.
+            rolepw = uri.password.presence || Superconf.pg_password.presence || ENV["PGPASSWORD"]?.presence
+            attrs = role_attrs(rolepw)
             if db.query_one?("SELECT 1 FROM pg_roles WHERE rolname = $1", role, as: Int32)
               db.exec "ALTER ROLE #{ident(role)} #{attrs}"
             else
               db.exec "CREATE ROLE #{ident(role)} #{attrs}"
-              Log.info { "created role #{role}" }
+              Log.info { "created role #{role}#{" without a password: none is configured" unless rolepw}" }
             end
             unless database_exists?(db, dbname)
               db.exec "CREATE DATABASE #{ident(dbname)} OWNER #{ident(role)} TEMPLATE template1"
