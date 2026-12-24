@@ -230,6 +230,14 @@ describe Clpaste::Service do
     svc.repo.log_for(c.id).should be_empty
   end
 
+  it "lists the pastes it can read when others were sealed with another key" do
+    repo = fresh_repo("keys")
+    Clpaste::Service.new(repo, Clpaste::Crypto.random_key).create(input("lost"), alice, sreq(alice))
+    svc = Clpaste::Service.new(repo, MASTER)
+    c = svc.create(input("kept"), alice, sreq(alice))
+    svc.list_all.map(&.[0].id).should eq([c.id])
+  end
+
   it "reports a taken paste ID without touching the existing paste" do
     repo = fresh_repo("dup")
     repo.insert_paste("123456789", nil, "m1".to_slice, "b1".to_slice).should be_true

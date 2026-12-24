@@ -317,7 +317,12 @@ module Clpaste
     end
 
     def list_all(limit : Int32? = nil, offset : Int64 = 0) : Array({Repo::Row, Meta})
-      @repo.all_pastes(limit, offset).map { |row| {row, open_meta(row)} }
+      @repo.all_pastes(limit, offset).compact_map do |row|
+        {row, open_meta(row)}
+      rescue e : Crypto::Error
+        Log.warn { "list: skipping #{row.id}: #{e.message}" }
+        nil
+      end
     end
 
     def count : Int64
