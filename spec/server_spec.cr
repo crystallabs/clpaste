@@ -802,6 +802,16 @@ describe Clpaste::Server do
     victim.login.status_code.should eq(302)
   end
 
+  it "accepts same-origin posts on base_url's host and on the one requested" do
+    Superconf.base_url = "https://Paste.example.com"
+    b = Browser.new(base)
+    {"https://paste.example.com" => 302, base => 302, "https://evil.example" => 403}.each do |origin, status|
+      b.post("/logout", {} of String => String, HTTP::Headers{"Origin" => origin}).status_code.should eq(status)
+    end
+  ensure
+    Superconf.base_url = ""
+  end
+
   it "starts the login on base_url's host, where the callback arrives" do
     Superconf.base_url = "https://paste.example.com"
     r = Browser.new(base).get("/login?next=/pastes")

@@ -310,8 +310,8 @@ module Clpaste
     private def check_origin!(req : Req)
       origin = req.request.headers["Origin"]?.presence || return
       okey = origin_key(origin)
-      bkey = req.base_url.try { |base| origin_key(base) }
-      return if okey && okey == bkey
+      own = {req.base_url, Net.request_base_url(req.request, @trusted)}
+      return if okey && own.any? { |base| base && origin_key(base) == okey }
       raise Service::Error.new("forbidden", "Cross-site request rejected")
     end
 
@@ -320,7 +320,7 @@ module Clpaste
     # differs from the browser's (untrusted TLS proxy) still matches.
     private def origin_key(url : String) : String?
       uri = URI.parse(url)
-      host = uri.host.presence || return
+      host = uri.host.presence.try(&.downcase) || return
       port = uri.port
       port = nil if port == 80 || port == 443
       port ? "#{host}:#{port}" : host
