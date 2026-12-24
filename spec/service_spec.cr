@@ -200,6 +200,13 @@ describe Clpaste::Service do
     svc.meta_for(b.id).should_not be_nil
   end
 
+  it "reports a taken paste ID without touching the existing paste" do
+    repo = fresh_repo("dup")
+    repo.insert_paste("123456789", nil, "m1".to_slice, "b1".to_slice).should be_true
+    repo.insert_paste("123456789", nil, "m2".to_slice, "b2".to_slice).should be_false
+    repo.get_body("123456789").should eq("b1".to_slice)
+  end
+
   it "adds the delete_at column to databases from before it existed" do
     repo = fresh_repo("old")
     repo.needs_delete_at_backfill?.should be_false

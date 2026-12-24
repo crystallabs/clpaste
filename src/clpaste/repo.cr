@@ -115,14 +115,10 @@ module Clpaste
       Row.new(id, state, Time.unix(created_at), expires_at.try { |unix| Time.unix(unix) }, meta)
     end
 
+    # False when the ID is already taken.
     def insert_paste(id : String, expires_at : Time?, meta : Bytes, body : Bytes) : Bool
-      @db.exec q("INSERT INTO pastes (id, state, created_at, expires_at, meta, body) VALUES (?, 'live', ?, ?, ?, ?)"),
-        id, Time.utc.to_unix, expires_at.try(&.to_unix), meta, body
-      true
-    rescue ex : Exception
-      # Drivers differ: SQLite3::Exception < DB::Error, but PQ::PQError < Exception.
-      raise ex unless ex.message.to_s =~ /UNIQUE|unique|duplicate key/
-      false
+      @db.exec(q("INSERT INTO pastes (id, state, created_at, expires_at, meta, body) VALUES (?, 'live', ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING"),
+        id, Time.utc.to_unix, expires_at.try(&.to_unix), meta, body).rows_affected > 0
     end
 
     # Without the body, which can be huge: see #get_body.
