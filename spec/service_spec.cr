@@ -238,6 +238,13 @@ describe Clpaste::Service do
     svc.list_all.map(&.[0].id).should eq([c.id])
   end
 
+  it "expires pastes stored with an absurd deletion delay" do
+    svc = Clpaste::Service.new(fresh_repo("huge"), MASTER)
+    c = svc.create(input("x", visibility: "public", max_views: 1, delete_after_hours: 1e12), alice, sreq(alice))
+    svc.retrieve(c.id, sreq(nil), false).expired_now.should be_true
+    must(svc.meta_for(c.id))[0].state.should eq("expired")
+  end
+
   it "reports a taken paste ID without touching the existing paste" do
     repo = fresh_repo("dup")
     repo.insert_paste("123456789", nil, "m1".to_slice, "b1".to_slice).should be_true

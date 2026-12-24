@@ -16,6 +16,9 @@ module Clpaste
       end
     end
 
+    # A hundred years: far enough, and well inside what Time can represent.
+    MAX_HOURS = 876_000.0
+
     getter repo : Repo
     getter master : Bytes
     @lock = Mutex.new
@@ -136,6 +139,11 @@ module Clpaste
       @repo.log(id, action, identity, ip, req.ua, req.channel, detail)
     end
 
+    # Stored pastes may still carry larger numbers than are accepted now.
+    private def span(hours : Float64) : Time::Span
+      ({hours, MAX_HOURS}.min * 3600).seconds
+    end
+
     private def ipkey(meta : Meta, ip : String) : String
       meta.log_ips? ? Net.client_key(ip) : "*"
     end
@@ -180,7 +188,7 @@ module Clpaste
       meta.creator = creator.email
       meta.created_at = Time.utc
       if (h = input.ttl_hours) && h > 0
-        meta.expires_at = meta.created_at + (h * 3600).seconds
+        meta.expires_at = meta.created_at + span(h)
       end
       meta.max_views = input.max_views.try { |v| v > 0 ? v : nil }
       meta.emails = input.emails.map(&.downcase).uniq!
@@ -275,7 +283,7 @@ module Clpaste
         # A successful retrieval (re)starts the deletion timer in
         # delete-on-retrieval mode; 0 hours deletes the paste right away.
         if meta.delete_on_retrieval? && (hours = meta.delete_after_hours)
-          meta.delete_at = Time.utc + (hours * 3600).seconds
+          meta.delete_at = Time.utc + span(hours)
         end
         expired_now = false
         if (r = meta.remaining_views) && r <= 0
@@ -373,7 +381,7 @@ module Clpaste
       # Expiry starts the deletion timer (unless it is retrieval-anchored,
       # where an already armed deadline just carries over).
       if !meta.delete_on_retrieval? && (h = meta.delete_after_hours)
-        residual.delete_at = now + (h * 3600).seconds
+        residual.delete_at = now + span(h)
       end
       meta.delete_at = residual.delete_at
       @repo.expire_paste(id, seal_meta(id, residual), residual.delete_at)
