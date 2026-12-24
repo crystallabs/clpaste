@@ -196,6 +196,17 @@ module Clpaste
       h
     end
 
+    # Runs a request, turning connection trouble into a plain error. *hint*
+    # is for a connection that breaks while the request is being sent.
+    private def http(hint : String? = nil, & : -> HTTP::Client::Response) : HTTP::Client::Response
+      yield
+    rescue e : Socket::ConnectError | Socket::Addrinfo::Error
+      raise Fail.new(e.message)
+    rescue e : IO::Error | OpenSSL::Error
+      reason = e.as?(IO::Error).try(&.os_error).try(&.message) || e.message
+      raise Fail.new(hint ? "#{hint} (#{reason})" : reason)
+    end
+
     # ---- login ----------------------------------------------------------------
 
     private def login
@@ -244,8 +255,10 @@ module Clpaste
       end
 
       raise Fail.new("no code received") if code.to_s.empty?
-      res = HTTP::Client.post("#{server}/cli/token", headers: client_headers(server, auth: false).merge!({"Content-Type" => "application/json"}),
-        body: {"code" => code, "verifier" => verifier, "label" => "#{System.hostname}"}.to_json)
+      res = http do
+        HTTP::Client.post("#{server}/cli/token", headers: client_headers(server, auth: false).merge!({"Content-Type" => "application/json"}),
+          body: {"code" => code, "verifier" => verifier, "label" => "#{System.hostname}"}.to_json)
+      end
       j = parse_json(res)
       raise Fail.new(j["message"]?.try(&.as_s?) || "login failed (#{res.status_code})") unless res.success?
       save_creds(Creds.new(server, j["token"].as_s, j["email"].as_s))
@@ -271,7 +284,7 @@ module Clpaste
 
     private def whoami
       c = load_creds || raise Fail.new("not logged in (run `clpaste login`)")
-      res = HTTP::Client.get("#{c.server}/api/whoami", headers: client_headers(c.server))
+      res = http { HTTP::Client.get("#{c.server}/api/whoami", headers: client_headers(c.server)) }
       j = parse_json(res)
       raise Fail.new("token rejected by #{c.server}: #{j["message"]?} — run `clpaste login` again") unless res.success?
       puts "#{j["email"]} (#{j["name"]})#{j["admin"]?.try(&.as_bool?) ? " [admin]" : ""} @ #{c.server}"
@@ -339,7 +352,9 @@ module Clpaste
       builder.finish
       headers = client_headers(server)
       headers["Content-Type"] = builder.content_type
-      res = HTTP::Client.post("#{server}/api/pastes", headers: headers, body: io.to_s)
+      res = http("the server refused the upload, or the connection broke; not logged in, or too large?") do
+        HTTP::Client.post("#{server}/api/pastes", headers: headers, body: io.to_slice)
+      end
       j = parse_json(res)
       raise Fail.new("#{j["message"]?.try(&.as_s?) || "failed"} (#{res.status_code})#{res.status_code == 401 ? " — run `clpaste login`" : ""}") unless res.success?
       if as_json
@@ -381,7 +396,7 @@ module Clpaste
         headers = client_headers(server)
         headers["X-Clpaste-Pin"] = pin.to_s unless pin.to_s.empty?
         headers["X-Clpaste-Password"] = password.to_s unless password.to_s.empty?
-        res = HTTP::Client.get("#{server}/api/pastes/#{id}", headers: headers)
+        res = http { HTTP::Client.get("#{server}/api/pastes/#{id}", headers: headers) }
         reply = parse_json(res)
         break reply if res.success?
         code = reply["error"]?.try(&.as_s?)
