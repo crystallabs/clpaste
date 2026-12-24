@@ -506,6 +506,16 @@ describe Clpaste::Server do
     alice.multipart("/paste", fields.merge({"visibility" => "users"})).status_code.should eq(200)
   end
 
+  it "does not count a prefetch as a view" do
+    idp.email = "alice@example.com"
+    alice = Browser.new(base)
+    alice.login
+    r = alice.multipart("/paste", {"text" => "once", "visibility" => "public", "pin" => "", "max_views" => "1"})
+    id = r.body.match!(/\/p\/([0-9-]+)/)[1]
+    alice.get("/p/#{id}", HTTP::Headers{"Sec-Purpose" => "prefetch;prerender"}).status_code.should eq(403)
+    alice.get("/p/#{id}").body.should contain("once")
+  end
+
   it "shows text that starts with a blank line in full" do
     idp.email = "alice@example.com"
     alice = Browser.new(base)

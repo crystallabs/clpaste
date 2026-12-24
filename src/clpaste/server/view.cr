@@ -26,8 +26,17 @@ module Clpaste
     # Every web retrieval attempt (GET or POST, valid ID or not) counts
     # against the per-IP rate limit, so IDs cannot be scanned for.
     private def view_web(req : Req, raw_id : String)
+      # Any error makes the browser drop the prefetch and load the page
+      # normally once it is really opened.
+      return message(req, "Not opened yet", "Open the link to view the paste.", 403) if prefetch?(req)
       rate_check!(req)
       retrieve_web(req, raw_id, nil, nil)
+    end
+
+    PREFETCH_HEADERS = {"Sec-Purpose", "Purpose", "X-Purpose", "X-Moz"}
+
+    private def prefetch?(req : Req) : Bool
+      PREFETCH_HEADERS.any? { |name| req.request.headers[name]?.to_s.includes?("prefetch") || req.request.headers[name]? == "preview" }
     end
 
     private def retrieve_web(req : Req, raw_id : String, pin : String?, password : String?)
