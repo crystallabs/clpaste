@@ -247,8 +247,10 @@ module Clpaste
       response.headers["X-Content-Type-Options"] = "nosniff"
       response.headers["X-Frame-Options"] = "DENY"
       # Paste URLs are the secret: a link inside a paste must not carry
-      # the page's URL to wherever the viewer clicks through to.
-      response.headers["Referrer-Policy"] = "no-referrer"
+      # the page's URL to wherever the viewer clicks through to. Not
+      # "no-referrer": that makes browsers send "Origin: null" with our own
+      # forms, which check_origin! has to reject.
+      response.headers["Referrer-Policy"] = "same-origin"
       response.print body
     end
 

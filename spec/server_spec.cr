@@ -130,7 +130,8 @@ describe Clpaste::Server do
     r = b.get("/")
     r.status_code.should eq(200)
     r.body.should contain("Sign in")
-    r.headers["Referrer-Policy"].should eq("no-referrer")
+    # "no-referrer" would turn the Origin of our own form posts into "null".
+    r.headers["Referrer-Policy"].should eq("same-origin")
     # Inline scripts run only with the per-request nonce.
     nonce = r.body.match!(/<script nonce="([^"]+)"/)[1]
     r.headers["Content-Security-Policy"].should contain("script-src 'nonce-#{nonce}'")
@@ -466,6 +467,7 @@ describe Clpaste::Server do
     # basic-auth admins; cookie sessions are SameSite=Lax already).
     evil = alice.post("/paste", {"text" => "x", "visibility" => "public"}, HTTP::Headers{"Origin" => "https://evil.example"})
     evil.status_code.should eq(403)
+    alice.post("/paste", {"text" => "x", "visibility" => "public"}, HTTP::Headers{"Origin" => "null"}).status_code.should eq(403)
     # Same-origin posts still work, and so do Origin-less clients (CLI).
     ok = alice.post("/logout", {} of String => String, HTTP::Headers{"Origin" => base})
     ok.status_code.should eq(302)
