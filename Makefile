@@ -25,7 +25,7 @@ image:
 
 run: image
 	mkdir -p data
-	$(DOCKER) run --rm -it -p 8080:8080 -v $(CURDIR)/data:/data --env-file .env $(IMAGE):$(VERSION)
+	$(DOCKER) run --rm -it -p 8080:8080 -v $(CURDIR)/data:/data $(if $(wildcard .env),--env-file .env) $(IMAGE):$(VERSION)
 
 push: image
 	@test -n "$(REGISTRY)" || { echo "REGISTRY is required, e.g. make push REGISTRY=host/project/repo"; exit 1; }

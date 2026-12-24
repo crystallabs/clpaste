@@ -9,7 +9,7 @@ description: |
   controls (PIN, password, view/time limits, IP and email allowlists),
   audit logging, admin overview, and a gcloud-style CLI. Single binary.
 
-crystal: ">= 1.10.0"
+crystal: ">= 1.13.0"
 
 license: AGPL-3.0
 
