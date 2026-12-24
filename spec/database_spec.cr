@@ -25,6 +25,10 @@ describe Clpaste::Database do
     Clpaste::Database.role_attrs(nil).should eq("LOGIN CREATEDB")
   end
 
+  it "refuses sslmodes the driver does not implement" do
+    expect_raises(Exception, "not supported") { Clpaste::Database.ensure!("postgres://u@127.0.0.1:1/x?sslmode=verify-full") }
+  end
+
   it "ignores sqlite URLs" do
     Clpaste::Database.ensure!("sqlite3://x.db")
   end

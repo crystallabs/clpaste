@@ -121,7 +121,7 @@ unchanged:
 | `PGUSER` | app role | `clpaste` |
 | `POSTGRES_USER_PASSWORD` | app role password (`PGPASSWORD` / `~/.pgpass` also work) | — |
 | `PGDATABASE` | database name | `clpaste` |
-| `PGSSLMODE` | `disable`/`prefer`/`require`/… | `prefer` |
+| `PGSSLMODE` | `disable`/`prefer`/`require` (certificates are never verified; `verify-*` is refused) | `prefer` |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD` | superuser for bootstrap (optional) | `postgres`, — |
 
 Setting any of these (with `CLPASTE_DB_URL` unset) selects PostgreSQL; an

@@ -22,7 +22,7 @@ module Superconf
   option "pg.user", "", env: "PGUSER", description: "PostgreSQL app role (default clpaste)"
   option "pg.password", "", env: "POSTGRES_USER_PASSWORD", description: "App role password (PGPASSWORD and ~/.pgpass are honoured too)"
   option "pg.database", "", env: "PGDATABASE", description: "Database name (default clpaste); created if missing"
-  option "pg.sslmode", "", env: "PGSSLMODE", description: "disable|prefer|require|verify-ca|verify-full"
+  option "pg.sslmode", "", env: "PGSSLMODE", description: "disable|prefer|require (certificates are not verified)"
   option "pg.superuser", "postgres", env: "POSTGRES_USER", description: "Superuser role used for bootstrap"
   option "pg.superuser_password", "", env: "POSTGRES_PASSWORD", description: "If set, the app role (LOGIN CREATEDB, password converged) and the database are created as the superuser at startup"
   option "log_level", "info", description: "Log level (trace|debug|info|warn|error)"

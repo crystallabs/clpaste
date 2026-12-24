@@ -97,10 +97,19 @@ module Clpaste
       !db.query_one?("SELECT 1 FROM pg_database WHERE datname = $1", name, as: Int32).nil?
     end
 
+    # crystal-pg never verifies certificates, and lets a server without TLS
+    # pass in every mode but "require".
+    private def self.check_sslmode!(uri : URI)
+      mode = uri.query_params["sslmode"]? || ENV["PGSSLMODE"]?
+      return unless mode.in?("verify-ca", "verify-full")
+      raise "sslmode=#{mode} is not supported: the server's certificate cannot be verified. Use sslmode=require for encryption without that"
+    end
+
     # Idempotent. Returns quietly for SQLite URLs.
     def self.ensure!(url : String) : Nil
       return unless url.starts_with?("postgres")
       uri = URI.parse(url)
+      check_sslmode!(uri)
       dbname = URI.decode(uri.path.lstrip('/'))
       raise "invalid PostgreSQL database name #{dbname.inspect}" unless dbname =~ /\A[A-Za-z_][A-Za-z0-9_\-]*\z/
       role = uri.user.presence || "clpaste"
