@@ -388,6 +388,7 @@ module Clpaste
         row, meta = fetch(id) || raise Error.new("not_found", "No such paste")
         raise Error.new("expired", "Already expired") if row.state != "live"
         expire_locked(id, meta, reason, req)
+        forget_tickets(id)
       end
     end
 
@@ -397,6 +398,7 @@ module Clpaste
       @lock.synchronize do
         @repo.get_paste(id) || raise Error.new("not_found", "No such paste")
         @repo.delete_paste(id)
+        forget_tickets(id)
       end
       Log.info { "paste #{id} deleted (manual)" }
     end

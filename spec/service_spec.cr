@@ -127,6 +127,18 @@ describe Clpaste::Service do
     svc.ticket_cache_bytes.should eq(5000)
   end
 
+  it "drops download links on manual expiry and deletion" do
+    svc = Clpaste::Service.new(fresh_repo("svc"), MASTER)
+    files = [Clpaste::Attachment.new("a.bin", "application/octet-stream", Bytes.new(10))]
+    2.times do |i|
+      c = svc.create(input("", files: files, visibility: "public"), alice, sreq(alice))
+      t = must(svc.retrieve(c.id, sreq(nil), true).ticket)
+      i == 0 ? svc.expire(c.id, "spec", sreq(alice)) : svc.delete(c.id)
+      svc.ticket(t, c.id).should be_nil
+      svc.ticket_cache_bytes.should eq(0)
+    end
+  end
+
   it "caps the memory held for download links" do
     svc = Clpaste::Service.new(fresh_repo("svc"), MASTER)
     Superconf.ticket_cache_size = 12_000
