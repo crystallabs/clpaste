@@ -92,6 +92,7 @@ module Clpaste
       # control character in them would make the header write raise.
       ctype = f.content_type
       req.response.content_type = ctype =~ /\A[^\x00-\x1f\x7f]+\z/ ? ctype : "application/octet-stream"
+      req.response.headers["Cache-Control"] = "no-store"
       req.response.headers["X-Content-Type-Options"] = "nosniff"
       req.response.headers["Referrer-Policy"] = "no-referrer"
       req.response.headers["Content-Disposition"] = %(attachment; filename="#{f.name.gsub('"', "'").gsub(/[\x00-\x1f\x7f]/, "_")}")

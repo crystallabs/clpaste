@@ -188,6 +188,7 @@ describe Clpaste::Server do
     dl.body.should eq("attached")
     ok.body.scan(/\/f\/\d+\?t=/).size.should eq(2)
     dl.headers["Content-Disposition"].should contain("note.txt")
+    dl.headers["Cache-Control"].should eq("no-store")
     anon.get("/p/#{id}").status_code.should eq(410)
 
     # cli-only
@@ -204,6 +205,7 @@ describe Clpaste::Server do
     anon.get("/p/#{id2}").status_code.should eq(403)
     api = HTTP::Client.get("#{base}/api/pastes/#{id2}", headers: HTTP::Headers{"X-Clpaste-Client" => "spec"})
     api.status_code.should eq(200)
+    api.headers["Cache-Control"].should eq("no-store")
     JSON.parse(api.body)["text"].should eq("cli stuff")
     # form validation error re-renders the form
     e = b.multipart("/paste", {"text" => "", "visibility" => "private", "pin_enabled" => "on", "pin" => "12"})

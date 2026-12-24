@@ -276,6 +276,7 @@ module Clpaste
     private def json(ctx, obj, status = 200)
       ctx.response.status_code = status
       ctx.response.content_type = "application/json"
+      ctx.response.headers["Cache-Control"] = "no-store"
       ctx.response.print obj.to_json
     end
 
