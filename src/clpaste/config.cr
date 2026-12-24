@@ -87,6 +87,8 @@ module Clpaste
     def self.setup!(args : Bool = true)
       init
       check_args!(ARGV) if args
+      # Kubernetes' service links, for a Service named "clpaste".
+      ENV.delete("CLPASTE_PORT") if ENV["CLPASTE_PORT"]?.try(&.starts_with?("tcp://"))
       Superconf.configure!(args: args)
     end
 
