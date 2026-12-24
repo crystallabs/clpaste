@@ -132,6 +132,7 @@ module Clpaste
       rescue JSON::ParseException
         return json_error(req.ctx, "invalid", "Malformed JSON body")
       end
+      return json_error(req.ctx, "invalid", "Malformed JSON body") unless body.as_h?
       code = body["code"]?.try(&.as_s?).to_s
       verifier = body["verifier"]?.try(&.as_s?).to_s
       label = body["label"]?.try(&.as_s?).to_s[0, 60]

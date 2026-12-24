@@ -437,6 +437,20 @@ describe Clpaste::Server do
     e.body.should contain(%(id="log_ips" checked))
   end
 
+  it "copes with malformed bodies and invalid UTF-8" do
+    idp.email = "alice@example.com"
+    alice = Browser.new(base)
+    alice.login
+    broken = alice.req("POST", "/paste", "--x\r\nnot a header", HTTP::Headers{"Content-Type" => "multipart/form-data; boundary=x"})
+    broken.status_code.should eq(400)
+    alice.multipart("/paste", {"text" => "x", "visibility" => "public", "pin" => "12\xff4"}).status_code.should eq(400)
+    r = alice.multipart("/paste", {"text" => "x", "visibility" => "public", "pin" => "", "ips" => ""}, {"a\xff.txt" => "data".to_slice})
+    r.status_code.should eq(200)
+    id = r.body.match!(/\/p\/([0-9-]+)/)[1]
+    href = alice.get("/p/#{id}").body.match!(/href="(\/p\/[0-9]+\/f\/0\?t=[^"]+)"/)[1]
+    alice.get(href).body.should eq("data")
+  end
+
   it "rejects invalid numeric fields instead of weakening protections" do
     idp.email = "alice@example.com"
     alice = Browser.new(base)
@@ -502,6 +516,7 @@ describe Clpaste::Server do
     bad = HTTP::Client.post("#{base}/cli/token", body: {"code" => code, "verifier" => "wrong"}.to_json)
     bad.status_code.should eq(403)
     HTTP::Client.post("#{base}/cli/token", body: "{not json").status_code.should eq(400)
+    HTTP::Client.post("#{base}/cli/token", body: "[]").status_code.should eq(400)
     big = HTTP::Client.post("#{base}/cli/token", body: {"code" => "x" * 70_000}.to_json)
     big.status_code.should eq(400)
     big.body.should contain("too large")

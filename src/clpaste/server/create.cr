@@ -114,16 +114,24 @@ module Clpaste
         HTTP::FormData.parse(capped, boundary) do |part|
           if fn = part.filename.presence
             data = part.body.getb_to_end
-            files << Attachment.new(File.basename(fn), part.headers["Content-Type"]? || "application/octet-stream", data)
+            files << Attachment.new(File.basename(fn.scrub), (part.headers["Content-Type"]? || "application/octet-stream").scrub, data)
             raise Service::Error.new("invalid", "Too many attachments") if files.size > Superconf.max_attachments
           else
-            fields[part.name] = part.body.gets_to_end
+            fields[part.name] = field_value(part.name, part.body.gets_to_end)
           end
         end
       else
-        URI::Params.parse(capped.gets_to_end).each { |k, v| fields[k] = v }
+        URI::Params.parse(capped.gets_to_end).each { |k, v| fields[k] = field_value(k, v) }
       end
       {fields, files}
+    rescue HTTP::FormData::Error | MIME::Multipart::Error | ArgumentError # the last from bad part headers
+      raise Service::Error.new("invalid", "Malformed multipart body")
+    end
+
+    # Everything but the content and the password is matched against regexes,
+    # which raise on invalid UTF-8. Those two are kept byte for byte.
+    private def field_value(name : String, value : String) : String
+      name.in?("text", "password") ? value : value.scrub
     end
 
     # A present, non-empty numeric field must parse and be non-negative:

@@ -170,7 +170,7 @@ module Clpaste
       end
       identity = session.try { |sess| Identity.new(sess.email, sess.name, sess.admin?, sess.token?) }
       identity ||= basic_identity(r.headers["Authorization"]?)
-      Req.new(ctx, ip, identity, session, cli, r.headers["User-Agent"]?, Config.base_url || Net.request_base_url(r, @trusted))
+      Req.new(ctx, ip, identity, session, cli, r.headers["User-Agent"]?.try(&.scrub), Config.base_url || Net.request_base_url(r, @trusted))
     end
 
     private def route(req : Req)
