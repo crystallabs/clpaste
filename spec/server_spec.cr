@@ -59,17 +59,22 @@ end
 # Tiny cookie-carrying client that does not follow redirects.
 class Browser
   property cookie : String? = nil
+  property login_cookie : String? = nil
   @base : String
 
   def initialize(@base)
   end
 
   def req(method, path, body = nil, headers = HTTP::Headers.new)
-    headers["Cookie"] = "clpaste_session=#{cookie}" if cookie
+    jar = [] of String
+    cookie.try { |value| jar << "clpaste_session=#{value}" }
+    login_cookie.try { |value| jar << "clpaste_login=#{value}" }
+    headers["Cookie"] = jar.join("; ") unless jar.empty?
     res = HTTP::Client.exec(method, @base + path, headers: headers, body: body)
     if (sc = res.headers["Set-Cookie"]?) && (m = sc.match(/clpaste_session=([^;]*)/))
       @cookie = m[1].empty? ? nil : m[1]
     end
+    res.headers["Set-Cookie"]?.try(&.match(/clpaste_login=([^;]*)/)).try { |found| @login_cookie = found[1] }
     res
   end
 
@@ -718,6 +723,31 @@ describe Clpaste::Server do
       Superconf.rate_limit = 1000
       idp.groups = [] of String
     end
+  end
+
+  it "accepts a login callback only in the browser that started the login" do
+    attacker = Browser.new(base)
+    to_idp = attacker.get("/login").headers["Location"]
+    callback = URI.parse(HTTP::Client.get(to_idp).headers["Location"]).request_target
+    victim = Browser.new(base)
+    victim.get(callback).status_code.should eq(400)
+    victim.cookie.should be_nil
+    # A login already under way in the victim's browser does not help.
+    callback = URI.parse(HTTP::Client.get(attacker.get("/login").headers["Location"]).headers["Location"]).request_target
+    victim.get("/login")
+    victim.get(callback).status_code.should eq(400)
+    victim.login.status_code.should eq(302)
+  end
+
+  it "starts the login on base_url's host, where the callback arrives" do
+    Superconf.base_url = "https://paste.example.com"
+    r = Browser.new(base).get("/login?next=/pastes")
+    r.headers["Location"].should eq("https://paste.example.com/login?canonical=1&next=%2Fpastes")
+    r = Browser.new(base).get("/login?canonical=1")
+    r.headers["Location"].should start_with(idp.issuer)
+    r.headers["Set-Cookie"].downcase.should contain("secure")
+  ensure
+    Superconf.base_url = ""
   end
 
   it "answers 502 when the identity provider cannot be reached" do

@@ -13,7 +13,10 @@ module Clpaste
     # Creator recorded for pastes made without signing in (unprotected mode).
     GUEST = Identity.new("guest", "Guest", false, false)
 
-    record Pending, nonce : String, verifier : String, next : String, redirect_uri : String, created_at : Time
+    # Ties a pending OIDC login to the browser that started it.
+    LOGIN_COOKIE = "clpaste_login"
+
+    record Pending, browser : String, nonce : String, verifier : String, next : String, redirect_uri : String, created_at : Time
     record CliCode, challenge : String, email : String, name : String, admin : Bool, created_at : Time
 
     # Per-request bundle.
