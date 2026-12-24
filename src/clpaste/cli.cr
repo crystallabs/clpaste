@@ -494,12 +494,24 @@ module Clpaste
           Dir.mkdir(out_dir, 0o700)
         end
         saved = [] of String
-        files.each do |file|
+        files.each_with_index do |file, i|
           wanted = File.join(out_dir, File.basename(file["name"].as_s))
           # Never skip one: this view may have been the last. --force
           # replaces files from before, not ones saved a moment ago.
-          path = free_path(wanted) { |candidate| saved.includes?(candidate) || (force ? Dir.exists?(candidate) : File.exists?(candidate)) }
-          File.write(path, Base64.decode(file["data"].as_s))
+          taken = ->(candidate : String) do
+            return false unless File.exists?(candidate)
+            !force || Dir.exists?(candidate) || saved.any? { |mine| File.same?(mine, candidate) }
+          end
+          data = Base64.decode(file["data"].as_s)
+          path = free_path(wanted, &taken)
+          begin
+            File.write(path, data)
+          rescue e : File::Error # e.g. a name that is too long here
+            STDERR.puts "# #{e.message}"
+            wanted = File.join(out_dir, "attachment-#{i + 1}")
+            path = free_path(wanted, &taken)
+            File.write(path, data)
+          end
           saved << path
           STDERR.puts "# saved #{path}#{path == wanted ? "" : " (#{wanted} is taken)"}"
         end
