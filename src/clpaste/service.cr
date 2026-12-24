@@ -152,6 +152,9 @@ module Clpaste
       if (p = input.pin) && p !~ /\A[0-9]{4,8}\z/
         raise Error.new("invalid", "PIN must be 4 to 8 digits")
       end
+      if (pw = input.password) && (pw != pw.strip || pw.each_char.any?(&.ascii_control?))
+        raise Error.new("invalid", "The password must not start or end with a space or contain control characters")
+      end
       if input.title.to_s.empty? && input.text.empty? && input.files.empty?
         raise Error.new("invalid", "Nothing to paste: provide a title, text and/or files")
       end

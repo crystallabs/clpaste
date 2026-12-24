@@ -433,6 +433,9 @@ module Clpaste
       # Ends on success or any other error; the server limits the attempts.
       j = loop do
         headers = client_headers(server)
+        {pin, password}.each do |secret|
+          raise Fail.new("PIN and password cannot contain control characters") if secret.to_s.each_char.any?(&.ascii_control?)
+        end
         headers["X-Clpaste-Pin"] = pin.to_s unless pin.to_s.empty?
         headers["X-Clpaste-Password"] = password.to_s unless password.to_s.empty?
         res = http { HTTP::Client.get("#{server}/api/pastes/#{id}", headers: headers) }
@@ -449,7 +452,7 @@ module Clpaste
           STDERR.puts reply["message"] if code == "bad_password"
           raise Fail.new("password required (use --password)") unless STDIN.tty?
           STDERR.print "Password: "
-          password = STDIN.noecho { STDIN.gets.try(&.strip) }
+          password = STDIN.noecho { STDIN.gets }
           STDERR.puts
           raise Fail.new("no password given") unless password
         when "need_login"

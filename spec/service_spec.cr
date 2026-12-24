@@ -291,6 +291,8 @@ describe Clpaste::Service do
     expect_error("invalid") { svc.create(input(""), alice, sreq(alice)) }
     expect_error("invalid") { svc.create(input(pin: "12"), alice, sreq(alice)) }
     expect_error("invalid") { svc.create(input(emails: ["nope"]), alice, sreq(alice)) }
+    [" pw", "pw ", "p\nw"].each { |bad| expect_error("invalid") { svc.create(input(password: bad), alice, sreq(alice)) } }
+    svc.create(input(password: "p w é"), alice, sreq(alice)).meta.password?.should be_true
     expect_error("invalid") { svc.create(input(ips: ["1.2.3.4/99"]), alice, sreq(alice)) }
     Superconf.max_attachment_size = 10
     big = [Clpaste::Attachment.new("big.bin", "application/octet-stream", Bytes.new(11))]
