@@ -115,12 +115,13 @@ describe Clpaste::Service do
     svc = Clpaste::Service.new(fresh_repo("svc"), MASTER)
     data = Random::Secure.random_bytes(5000)
     files = [Clpaste::Attachment.new("a.bin", "application/octet-stream", data)]
-    c = svc.create(input("", files: files, visibility: "public"), alice, sreq(alice))
+    c = svc.create(input("words", files: files, visibility: "public"), alice, sreq(alice))
     c.meta.attachments.first.size.should eq(5000)
     r = svc.retrieve(c.id, sreq(nil), true)
     r.body.files.first.data.should eq(data)
     t = must(r.ticket)
     must(svc.ticket(t, c.id)).files.first.name.should eq("a.bin")
+    must(svc.ticket(t, c.id)).text.should be_empty
     svc.ticket(t, "0000000000").should be_nil
     # Tickets for the same paste share one body in memory.
     svc.view_uncounted(c.id, sreq(alice), "user_view", true)

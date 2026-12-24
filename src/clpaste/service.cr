@@ -435,7 +435,7 @@ module Clpaste
           _, oldest = @tickets.min_by { |_, ticket| ticket.expires_at }
           forget_tickets(oldest.paste_id)
         end
-        @bodies[id] = Cached.new(body, size)
+        @bodies[id] = Cached.new(Body.new(files: body.files), size) # links need no text
       end
       t = Crypto.token(24)
       @tickets[t] = Ticket.new(id, Time.utc + Superconf.ticket_ttl)
