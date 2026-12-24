@@ -643,6 +643,23 @@ describe Clpaste::Server do
     anon.get("/admin", good).headers["Location"].should start_with("/login") # basic auth off again => OIDC redirect
   end
 
+  it "stops checking basic-auth credentials after too many wrong ones" do
+    Superconf.admin_password = "hunter2"
+    good = HTTP::Headers{"Authorization" => "Basic " + Base64.strict_encode("admin:hunter2")}
+    bad = HTTP::Headers{"Authorization" => "Basic " + Base64.strict_encode("admin:nope")}
+    whoami = ->(auth : HTTP::Headers) { HTTP::Client.get("#{base}/api/whoami", headers: auth).status_code }
+    whoami.call(good).should eq(200)
+    used = 1 # by the wrong password in the example above
+    Superconf.rate_limit = used + 2
+    2.times { whoami.call(bad).should eq(401) }
+    whoami.call(good).should eq(401)
+    Superconf.rate_limit = 1000
+    whoami.call(good).should eq(200)
+  ensure
+    Superconf.rate_limit = 1000
+    Superconf.admin_password = ""
+  end
+
   it "rate limits gate attempts" do
     Superconf.rate_limit = 3
     anon = Browser.new(base)

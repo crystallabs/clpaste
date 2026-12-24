@@ -178,7 +178,7 @@ module Clpaste
         session = nil if session && session.token?
       end
       identity = session.try { |sess| Identity.new(sess.email, sess.name, sess.admin?, sess.token?) }
-      identity ||= basic_identity(r.headers["Authorization"]?)
+      identity ||= basic_identity(r.headers["Authorization"]?, ip)
       Req.new(ctx, ip, identity, session, cli, r.headers["User-Agent"]?.try(&.scrub), Config.base_url || Net.request_base_url(r, @trusted))
     end
 
@@ -396,20 +396,25 @@ module Clpaste
       return if req.identity.try(&.admin?) # admins are exempt
       limit = Superconf.rate_limit
       return if limit <= 0
+      if count_attempt(Net.client_key(req.ip)) > limit
+        raise Service::Error.new("rate_limited", "Too many attempts; try again in a minute")
+      end
+    end
+
+    # Attempts under *key* in its current one-minute window, *add* included.
+    private def count_attempt(key : String, add = 1) : Int32
       @state_lock.synchronize do
         now = Time.utc
+        count, start = @rate[key]? || {0, now}
+        count, start = 0, now if now - start > 1.minute
+        return count if add == 0
         if @rate.size >= MAX_TRACKED
           @rate.reject! { |_, entry| entry[1] < now - 1.minute }
           @rate.shift if @rate.size >= MAX_TRACKED # still full: evict the oldest
         end
-        key = Net.client_key(req.ip)
-        count, start = @rate[key]? || {0, now}
-        if now - start > 1.minute
-          count, start = 0, now
-        end
-        count += 1
+        count += add
         @rate[key] = {count, start}
-        raise Service::Error.new("rate_limited", "Too many attempts; try again in a minute") if count > limit
+        count
       end
     end
 

@@ -140,7 +140,8 @@ Tables are created on first connection. Nothing else is needed.
 
 `CLPASTE_ADMIN_USER` / `CLPASTE_ADMIN_PASSWORD` enable HTTP basic auth that
 grants the admin role on every route (the pastes list, the paste form, the
-JSON API via `curl -u`). With OIDC configured as well, `/admin` (an alias
+JSON API via `curl -u`). After `rate_limit` wrong attempts in a minute a
+client's credentials are ignored for the rest of it. With OIDC configured as well, `/admin` (an alias
 that redirects to `/pastes`) and `/login?basic=1` challenge for basic auth
 while everything else redirects to OIDC. Browsers cache basic credentials until the window is
 closed — there is no server-side logout for them.

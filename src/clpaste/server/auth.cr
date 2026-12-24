@@ -7,12 +7,18 @@ module Clpaste
 
     # `Authorization: Basic …` with the configured admin credentials grants an
     # admin identity on any route (browser, curl, CLI token-less use).
-    private def basic_identity(auth : String?) : Identity?
+    private def basic_identity(auth : String?, ip : String) : Identity?
       return unless auth && auth.starts_with?("Basic ") && self.class.basic_enabled?
+      failures = "basic #{Net.client_key(ip)}"
+      limit = Superconf.rate_limit
+      return if limit > 0 && count_attempt(failures, add: 0) >= limit # not even the right password, or guessing could go on
       user, _, pw = Base64.decode_string(auth[6..].strip).partition(':')
       ok = Crypto.constant_equal?(user, Superconf.admin_user) & Crypto.constant_equal?(pw, Superconf.admin_password)
-      ok ? Identity.new("#{user}@local", user, true, false) : nil
-    rescue
+      return Identity.new("#{user}@local", user, true, false) if ok
+      n = count_attempt(failures)
+      Log.warn { "wrong basic-auth credentials from #{ip}#{n == limit ? "; ignoring any for a minute" : ""}" }
+      nil
+    rescue Base64::Error
       nil
     end
 
