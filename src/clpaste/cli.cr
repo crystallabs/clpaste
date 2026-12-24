@@ -336,7 +336,8 @@ module Clpaste
         parser.on("--team-meta", "Users may see metadata & audit log (server default: off)") { fields["team_meta"] = "true" }
         parser.on("--no-team-meta", "Hide metadata & audit log from other users") { fields["team_meta"] = "false" }
         parser.on("--no-author-meta", "Author may not see metadata & audit log (default: may)") { fields["author_meta"] = "false" }
-        parser.on("--author-view", "Author may peek the content (default: not)") { fields["author_view"] = "true" }
+        parser.on("--no-author-view", "Author may not peek the content (default: may)") { fields["author_view"] = "false" }
+        parser.on("--author-view", "Author may peek the content (the default)") { fields["author_view"] = "true" }
         parser.on("--no-author-manage", "Author may not expire/delete the paste (default: may)") { fields["author_manage"] = "false" }
         parser.on("--no-admin-meta", "Admins may not see metadata & audit log (default: may)") { fields["admin_meta"] = "false" }
         parser.on("--admin-view", "Admins may peek the content (default: not)") { fields["admin_view"] = "true" }
