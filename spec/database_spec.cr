@@ -13,6 +13,11 @@ describe Clpaste::Database do
     Clpaste::Database.literal("it's").should eq("'it''s'")
   end
 
+  it "leaves the role's password alone when none is configured" do
+    Clpaste::Database.role_attrs("it's").should eq("LOGIN CREATEDB PASSWORD 'it''s'")
+    Clpaste::Database.role_attrs(nil).should eq("LOGIN CREATEDB")
+  end
+
   it "ignores sqlite URLs" do
     Clpaste::Database.ensure!("sqlite3://x.db")
   end

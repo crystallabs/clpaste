@@ -83,6 +83,11 @@ module Clpaste
       "'#{s.gsub("'", "''")}'"
     end
 
+    # Without a known password the role keeps the one it has.
+    def self.role_attrs(password : String?) : String
+      password ? "LOGIN CREATEDB PASSWORD #{literal(password)}" : "LOGIN CREATEDB"
+    end
+
     private def self.database_exists?(db, name : String) : Bool
       !db.query_one?("SELECT 1 FROM pg_database WHERE datname = $1", name, as: Int32).nil?
     end
@@ -98,8 +103,7 @@ module Clpaste
       if spw = Superconf.pg_superuser_password.presence
         begin
           with_db(uri, "template1", Superconf.pg_superuser, spw) do |db|
-            rolepw = uri.password.presence || Superconf.pg_password
-            attrs = "LOGIN CREATEDB PASSWORD #{rolepw.empty? ? "NULL" : literal(rolepw)}"
+            attrs = role_attrs(uri.password.presence || Superconf.pg_password.presence)
             if db.query_one?("SELECT 1 FROM pg_roles WHERE rolname = $1", role, as: Int32)
               db.exec "ALTER ROLE #{ident(role)} #{attrs}"
             else
