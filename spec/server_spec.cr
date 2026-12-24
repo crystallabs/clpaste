@@ -672,6 +672,16 @@ describe Clpaste::Server do
     Superconf.admin_password = ""
   end
 
+  it "answers a refused upload only once it is sent" do
+    # The client writes everything before reading; the answer must not
+    # close the connection on it.
+    TCPSocket.open("127.0.0.1", port) do |sock|
+      sock << "POST /api/pastes HTTP/1.1\r\nHost: x\r\nContent-Length: 5000000\r\n\r\n"
+      50.times { sock.write Bytes.new(100_000); sock.flush; Fiber.yield }
+      HTTP::Client::Response.from_io(sock).status_code.should eq(401)
+    end
+  end
+
   it "rate limits gate attempts" do
     Superconf.rate_limit = 3
     anon = Browser.new(base)

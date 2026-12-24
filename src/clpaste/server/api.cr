@@ -16,8 +16,7 @@ module Clpaste
     end
 
     private def api_create(req : Req)
-      id = creator_for(req) || return json_error(req.ctx, "need_login", "Login required (run `clpaste login`)")
-      rate_check!(req) if unprotected?
+      id = admit_upload(req) || return json_error(req.ctx, "need_login", "Login required (run `clpaste login`)")
       fields, files = parse_form(req)
       restrict_fields!(req, fields)
       input, _ = input_from(fields, files)

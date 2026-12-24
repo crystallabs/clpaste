@@ -93,13 +93,39 @@ module Clpaste
       end
     end
 
+    MAX_UPLOAD_OVERHEAD = 1_048_576 # form fields and multipart framing
+
+    # The checks an upload must pass before its body is read; returns the
+    # creator, nil when signing in is needed. When it is refused, the body
+    # is still read, though not kept: a client that only listens once it has
+    # sent everything would otherwise never see the answer. (One that asks
+    # with "Expect: 100-continue" is waiting for it.)
+    private def admit_upload(req : Req) : Identity?
+      creator = creator_for(req)
+      rate_check!(req) if unprotected?
+      drain(req) unless creator
+      creator
+    rescue e : Service::Error
+      drain(req)
+      raise e
+    end
+
+    private def drain(req : Req) : Nil
+      limit = Superconf.max_body_size + MAX_UPLOAD_OVERHEAD
+      return if (len = req.request.content_length) && len > limit
+      return if req.request.headers["Expect"]?
+      req.request.body.try { |body| CappedIO.new(body, limit).skip_to_end }
+    rescue Service::Error | IO::Error
+      # too large after all, or the client is gone
+    end
+
     # Ceiling for bodies that carry only a few short fields.
     SMALL_BODY = 64_i64 * 1024
 
     # Parses multipart or urlencoded bodies into fields + attachments.
     # The size limit is enforced while reading: chunked requests carry no
     # Content-Length, so the header check alone cannot bound them.
-    private def parse_form(req : Req, limit : Int64 = Superconf.max_body_size + 1_048_576) : {Hash(String, String), Array(Attachment)}
+    private def parse_form(req : Req, limit : Int64 = Superconf.max_body_size + MAX_UPLOAD_OVERHEAD) : {Hash(String, String), Array(Attachment)}
       fields = {} of String => String
       files = [] of Attachment
       r = req.request
@@ -196,8 +222,7 @@ module Clpaste
     end
 
     private def create_web(req : Req)
-      id = creator_for(req) || return redirect(req, "/login?next=/")
-      rate_check!(req) if unprotected?
+      id = admit_upload(req) || return redirect(req, "/login?next=/")
       bools = FORM_CHECKBOXES.keys << "team_meta"
       fields, files = parse_form(req)
       # HTML checkboxes are simply absent when unchecked. PIN/password are plain
