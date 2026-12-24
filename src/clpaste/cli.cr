@@ -190,6 +190,7 @@ module Clpaste
 
     private def save_creds(c : Creds)
       Dir.mkdir_p(File.dirname(creds_path))
+      File.chmod(creds_path, 0o600) if File.exists?(creds_path) # perm: below is for a new file only
       File.write(creds_path, c.to_pretty_json + "\n", perm: 0o600)
     end
 
