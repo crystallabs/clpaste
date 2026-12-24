@@ -21,7 +21,7 @@ module Clpaste
       @db = DB.open(url)
       unless @pg
         @db.setup_connection do |conn|
-          conn.exec "PRAGMA busy_timeout=5000"
+          conn.exec "PRAGMA busy_timeout=5000" unless url.includes?("busy_timeout=")
           conn.exec "PRAGMA secure_delete=ON" # zero what is deleted, not just unlink it
         end
       end

@@ -130,7 +130,9 @@ describe Clpaste::Server do
   it "serves static assets and the login page to guests" do
     b = Browser.new(base)
     b.get("/static/bootstrap.min.css").status_code.should eq(200)
-    plain = b.get("/static/bootstrap.min.css", HTTP::Headers{"Accept-Encoding" => "identity"})
+    plain = b.get("/static/bootstrap.min.css", HTTP::Headers{"Accept-Encoding" => "gzip;q=0, identity"})
+    plain.headers["Content-Encoding"]?.should be_nil
+    b.get("/static/app.css", HTTP::Headers{"Accept-Encoding" => "br, GZIP;q=0.5"}).headers["Content-Encoding"].should eq("gzip")
     packed = b.get("/static/bootstrap.min.css", HTTP::Headers{"Accept-Encoding" => "gzip"}) # set by hand => not decoded by the client
     packed.headers["Content-Encoding"].should eq("gzip")
     packed.body.bytesize.should be < plain.body.bytesize // 4
