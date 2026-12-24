@@ -52,6 +52,7 @@ module Clpaste
       @db.exec "CREATE INDEX IF NOT EXISTS pastes_expiry ON pastes (state, expires_at)"
       @needs_delete_at_backfill = add_column("pastes", "delete_at BIGINT")
       @db.exec "CREATE INDEX IF NOT EXISTS pastes_delete ON pastes (delete_at)"
+      @db.exec "CREATE INDEX IF NOT EXISTS pastes_created ON pastes (created_at DESC, id)" # the order of #all_pastes
       @db.exec <<-SQL
         CREATE TABLE IF NOT EXISTS log (
           id        #{serial},
