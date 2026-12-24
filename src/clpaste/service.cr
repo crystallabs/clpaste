@@ -99,6 +99,16 @@ module Clpaste
       Meta.from_json(String.new(Crypto.open(@master, row.meta, "meta:#{row.id}")))
     end
 
+    # The paste, or nil when there is none — or when its deletion is due,
+    # which is then carried out rather than left to the sweep. Call with
+    # @lock held.
+    private def fetch(id : String) : {Repo::Row, Meta}?
+      row = @repo.get_paste(id) || return
+      meta = open_meta(row)
+      return if delete_if_due(id, meta)
+      {row, meta}
+    end
+
     private def data_key(meta : Meta, password : String?) : Bytes
       wrap = Base64.decode(meta.key_wrap)
       if salt = meta.password_salt
@@ -226,8 +236,7 @@ module Clpaste
     # need_password, bad_password.
     def retrieve(id : String, req : Request, want_ticket : Bool) : Retrieved
       @lock.synchronize do
-        row = @repo.get_paste(id) || raise Error.new("not_found", "No such paste")
-        meta = open_meta(row)
+        row, meta = fetch(id) || raise Error.new("not_found", "No such paste")
         if row.state != "live" || meta.expired?
           log(id, "denied", meta, req, "already expired")
           raise expired_error(meta)
@@ -285,8 +294,7 @@ module Clpaste
 
     def view_uncounted(id : String, req : Request, kind : String, want_ticket : Bool) : Retrieved
       @lock.synchronize do
-        row = @repo.get_paste(id) || raise Error.new("not_found", "No such paste")
-        meta = open_meta(row)
+        row, meta = fetch(id) || raise Error.new("not_found", "No such paste")
         raise expired_error(meta) if row.state != "live" || meta.expired?
         if meta.past_due?
           expire_locked(id, meta, "time limit reached", req)
@@ -300,8 +308,7 @@ module Clpaste
     end
 
     def meta_for(id : String) : {Repo::Row, Meta}?
-      row = @repo.get_paste(id) || return
-      {row, open_meta(row)}
+      @lock.synchronize { fetch(id) }
     end
 
     def list_all(limit : Int32? = nil, offset : Int64 = 0) : Array({Repo::Row, Meta})
@@ -378,8 +385,7 @@ module Clpaste
 
     def expire(id : String, reason : String, req : Request?)
       @lock.synchronize do
-        row = @repo.get_paste(id) || raise Error.new("not_found", "No such paste")
-        meta = open_meta(row)
+        row, meta = fetch(id) || raise Error.new("not_found", "No such paste")
         raise Error.new("expired", "Already expired") if row.state != "live"
         expire_locked(id, meta, reason, req)
       end

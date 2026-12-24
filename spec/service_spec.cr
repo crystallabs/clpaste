@@ -200,6 +200,16 @@ describe Clpaste::Service do
     svc.meta_for(b.id).should_not be_nil
   end
 
+  it "does not serve a paste whose deletion is due but not yet swept" do
+    svc = Clpaste::Service.new(fresh_repo("due"), MASTER)
+    c = svc.create(input("late", visibility: "public", delete_after_hours: 0.0001, delete_on_retrieval: true), alice, sreq(alice))
+    svc.retrieve(c.id, sreq(nil), false).body.text.should eq("late")
+    sleep 0.5.seconds
+    expect_error("not_found") { svc.retrieve(c.id, sreq(nil), false) }
+    svc.meta_for(c.id).should be_nil
+    svc.repo.log_for(c.id).should be_empty
+  end
+
   it "reports a taken paste ID without touching the existing paste" do
     repo = fresh_repo("dup")
     repo.insert_paste("123456789", nil, "m1".to_slice, "b1".to_slice).should be_true
