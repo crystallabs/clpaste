@@ -19,6 +19,7 @@ module Clpaste
     def initialize(@url : String)
       @pg = url.starts_with?("postgres")
       @db = DB.open(url)
+      @db.setup_connection { |conn| conn.exec "PRAGMA busy_timeout=5000" } unless @pg
       migrate!
     end
 
@@ -37,7 +38,6 @@ module Clpaste
       blob = @pg ? "BYTEA" : "BLOB"
       serial = @pg ? "BIGSERIAL PRIMARY KEY" : "INTEGER PRIMARY KEY AUTOINCREMENT"
       @db.exec "PRAGMA journal_mode=WAL" unless @pg
-      @db.exec "PRAGMA busy_timeout=5000" unless @pg
       @db.exec <<-SQL
         CREATE TABLE IF NOT EXISTS pastes (
           id         TEXT PRIMARY KEY,

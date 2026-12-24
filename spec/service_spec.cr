@@ -207,6 +207,16 @@ describe Clpaste::Service do
     repo.get_body("123456789").should eq("b1".to_slice)
   end
 
+  it "sets busy_timeout on every SQLite connection" do
+    repo = fresh_repo("busy")
+    next if repo.pg?
+    repo.db.using_connection do |one|
+      repo.db.using_connection do |two|
+        {one, two}.each(&.scalar("PRAGMA busy_timeout").should(eq(5000)))
+      end
+    end
+  end
+
   it "adds the delete_at column to databases from before it existed" do
     repo = fresh_repo("old")
     repo.needs_delete_at_backfill?.should be_false
