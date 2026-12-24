@@ -204,6 +204,8 @@ module Clpaste
       # fields: empty means off (input_from handles that when *_enabled is absent).
       bools.each { |k| fields[k] = fields[k]? || "false" }
       restrict_fields!(req, fields)
+      # Browsers send textarea line breaks as CRLF whatever was typed.
+      fields["text"]?.try { |body| fields["text"] = body.gsub("\r\n", "\n") }
       begin
         input, _ = input_from(fields, files)
         c = @svc.create(input, id, req.service_request)

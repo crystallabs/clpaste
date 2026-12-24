@@ -439,6 +439,9 @@ describe Clpaste::Server do
     idp.email = "alice@example.com"
     alice = Browser.new(base)
     alice.login
+    r = alice.multipart("/paste", {"text" => "\r\na\r\nb", "visibility" => "public", "pin" => ""})
+    id = r.body.match!(/\/p\/([0-9-]+)/)[1]
+    JSON.parse(HTTP::Client.get("#{base}/api/pastes/#{id}").body)["text"].should eq("\na\nb")
     r = alice.multipart("/paste", {"title" => "just a title", "text" => "", "visibility" => "public",
                                    "pin_enabled" => "", "ttl_hours" => "1"})
     r.status_code.should eq(200)
