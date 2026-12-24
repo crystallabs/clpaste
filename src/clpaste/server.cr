@@ -121,7 +121,6 @@ module Clpaste
 
     private def sweeper
       loop do
-        sleep Superconf.sweep_interval
         begin
           @svc.sweep
           @state_lock.synchronize do
@@ -131,6 +130,7 @@ module Clpaste
         rescue e
           Log.error(exception: e) { "sweep failed" }
         end
+        sleep Superconf.sweep_interval
       end
     end
 
