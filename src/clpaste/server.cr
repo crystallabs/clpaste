@@ -384,9 +384,8 @@ module Clpaste
           fields[key] = val.to_s if key.starts_with?("author_") || key.starts_with?("admin_")
         end
       end
-      return unless unprotected?
-      fields["visibility"] = "guests"
-      fields["emails"] = ""
+      # Emails are left for input_from to refuse.
+      fields["visibility"] = "guests" if unprotected?
     end
 
     # Drops handshake entries older than their useful life. Call with

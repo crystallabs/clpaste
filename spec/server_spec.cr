@@ -720,6 +720,9 @@ describe Clpaste::Server do
       api = HTTP::Client.post("#{base}/api/pastes", headers: HTTP::Headers{"Content-Type" => "application/x-www-form-urlencoded"}, body: "text=viaapi&visibility=private")
       api.status_code.should eq(201)
       JSON.parse(api.body)["flags"].as_a.map(&.as_s).should contain("guests")
+      # ...but a restriction to certain people is refused rather than dropped.
+      HTTP::Client.post("#{base}/api/pastes", headers: HTTP::Headers{"Content-Type" => "application/x-www-form-urlencoded"},
+        body: "text=x&visibility=users&emails=bob@example.com").status_code.should eq(400)
       anon.get("/pastes").headers["Location"].should start_with("/login")
       anon.get("/admin").status_code.should eq(401)
       good = HTTP::Headers{"Authorization" => "Basic " + Base64.strict_encode("admin:hunter2")}
