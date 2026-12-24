@@ -30,7 +30,9 @@ module Clpaste
         hint = @oidc.configured? ? "Enter the admin credentials, or sign in with your organisation account via /login." : "Enter the admin credentials."
         message(req, "Sign in", hint, 401)
       elsif @oidc.configured?
-        redirect(req, "/login?next=#{URI.encode_www_form(req.request.resource)}")
+        # The URL of a form post cannot be opened afterwards: go to its page.
+        target = req.request.method == "GET" ? req.request.resource : req.path[/\A\/pastes\/[^\/]+/]? || "/"
+        redirect(req, "/login?next=#{URI.encode_www_form(target)}")
       else
         message(req, "No sign-in method", "Neither OIDC nor an admin password is configured on this server.", 503, "danger")
       end

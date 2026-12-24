@@ -308,6 +308,8 @@ describe Clpaste::Server do
     bob = Browser.new(base)
     bob.login
     bob.post("/pastes/#{id}/delete", {} of String => String).status_code.should eq(403)
+    # signed out meanwhile: the login leads back to the paste, not to the POST-only URL
+    Browser.new(base).post("/pastes/#{id}/delete", {} of String => String).headers["Location"].should eq("/login?next=%2Fpastes%2F#{id}")
     # the creator may; every trace is gone
     alice.post("/pastes/#{id}/delete", {} of String => String).status_code.should eq(303)
     alice.get("/pastes/#{id}").status_code.should eq(404)
