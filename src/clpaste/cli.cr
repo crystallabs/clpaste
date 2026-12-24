@@ -504,9 +504,10 @@ module Clpaste
     end
 
     private def parse_json(res : HTTP::Client::Response) : JSON::Any
-      JSON.parse(res.body)
-    rescue
-      JSON.parse({"error" => "http_#{res.status_code}", "message" => res.body[0, 200]}.to_json)
+      json = JSON.parse(res.body) rescue nil
+      return json if json && json.as_h?
+      raise Fail.new("this does not look like a clpaste server: its reply is not the expected JSON") if res.success?
+      JSON::Any.new({"error" => JSON::Any.new("http_#{res.status_code}"), "message" => JSON::Any.new(res.body[0, 200].scrub)})
     end
   end
 end
