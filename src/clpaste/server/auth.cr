@@ -66,7 +66,7 @@ module Clpaste
       end
       @state_lock.synchronize do
         prune_tracked if @pending.size >= MAX_TRACKED
-        raise Service::Error.new("rate_limited", "Too many pending logins; try again in a few minutes") if @pending.size >= MAX_TRACKED
+        @pending.shift if @pending.size >= MAX_TRACKED # still full: evict the oldest
         @pending[state] = Pending.new(browser, nonce, verifier, safe_next(req.query("next")), redirect_uri, Time.utc)
       end
       req.response.cookies << HTTP::Cookie.new(LOGIN_COOKIE, browser, path: "/", http_only: true, secure: req.https?,
