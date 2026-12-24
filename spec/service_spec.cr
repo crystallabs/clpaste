@@ -39,7 +39,7 @@ describe Clpaste::Service do
 
     row, meta = must(svc.meta_for(c.id))
     row.state.should eq("expired")
-    row.body.should be_nil
+    svc.repo.get_body(c.id).should be_nil
     meta.expired?.should be_true
     meta.expiry_reason.should eq("view limit reached")
     meta.creator.should eq("alice@example.com")

@@ -108,10 +108,10 @@ module Clpaste
 
     # ---- pastes -------------------------------------------------------------
 
-    record Row, id : String, state : String, created_at : Time, expires_at : Time?, meta : Bytes, body : Bytes?
+    record Row, id : String, state : String, created_at : Time, expires_at : Time?, meta : Bytes
 
-    private def row(id : String, state : String, created_at : Int64, expires_at : Int64?, meta : Bytes, body : Bytes?) : Row
-      Row.new(id, state, Time.unix(created_at), expires_at.try { |unix| Time.unix(unix) }, meta, body)
+    private def row(id : String, state : String, created_at : Int64, expires_at : Int64?, meta : Bytes) : Row
+      Row.new(id, state, Time.unix(created_at), expires_at.try { |unix| Time.unix(unix) }, meta)
     end
 
     def insert_paste(id : String, expires_at : Time?, meta : Bytes, body : Bytes) : Bool
@@ -124,9 +124,15 @@ module Clpaste
       false
     end
 
+    # Without the body, which can be huge: see #get_body.
     def get_paste(id : String) : Row?
-      @db.query_one?(q("SELECT id, state, created_at, expires_at, meta, body FROM pastes WHERE id = ?"), id,
-        as: {String, String, Int64, Int64?, Bytes, Bytes?}).try { |cols| row(*cols) }
+      @db.query_one?(q("SELECT id, state, created_at, expires_at, meta FROM pastes WHERE id = ?"), id,
+        as: {String, String, Int64, Int64?, Bytes}).try { |cols| row(*cols) }
+    end
+
+    # The encrypted body; nil once the paste has expired (or never existed).
+    def get_body(id : String) : Bytes?
+      @db.query_one?(q("SELECT body FROM pastes WHERE id = ?"), id, as: Bytes?)
     end
 
     # delete_at mirrors the deadline inside the metadata so the sweep can
@@ -167,12 +173,11 @@ module Clpaste
       @db.query_all q("SELECT id FROM pastes WHERE delete_at IS NOT NULL AND delete_at <= ?"), now.to_unix, as: String
     end
 
-    # Bodies are not fetched (Row#body is nil): the pastes list only needs
-    # the metadata, and bodies can be huge. Newest first.
+    # Newest first, without the bodies.
     def all_pastes(limit : Int32? = nil, offset : Int64 = 0) : Array(Row)
       sql = "SELECT id, state, created_at, expires_at, meta FROM pastes ORDER BY created_at DESC, id"
       sql += " LIMIT #{limit} OFFSET #{offset}" if limit
-      @db.query_all(q(sql), as: {String, String, Int64, Int64?, Bytes}).map { |cols| row(*cols, nil) }
+      @db.query_all(q(sql), as: {String, String, Int64, Int64?, Bytes}).map { |cols| row(*cols) }
     end
 
     def count_pastes : Int64

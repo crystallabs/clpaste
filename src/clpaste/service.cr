@@ -114,9 +114,9 @@ module Clpaste
       end
     end
 
-    private def open_body(id : String, row : Repo::Row, meta : Meta, password : String?) : Body
-      raw = row.body || raise Error.new("gone", "Paste content is gone")
-      key = data_key(meta, password)
+    private def open_body(id : String, meta : Meta, password : String?) : Body
+      key = data_key(meta, password) # first: a wrong password needs no body
+      raw = @repo.get_body(id) || raise Error.new("gone", "Paste content is gone")
       Body.from_json(String.new(Crypto.open(key, raw, "body:#{id}")))
     end
 
@@ -252,7 +252,7 @@ module Clpaste
           failed(id, meta, req, "bad_pin", "Wrong PIN")
         end
         body = begin
-          open_body(id, row, meta, req.ctx.password)
+          open_body(id, meta, req.ctx.password)
         rescue e : Error
           failed(id, meta, req, e.code, e.message.to_s) if e.code == "bad_password"
           raise e
@@ -292,7 +292,7 @@ module Clpaste
           expire_locked(id, meta, "time limit reached", req)
           raise expired_error("time limit reached")
         end
-        body = open_body(id, row, meta, req.ctx.password)
+        body = open_body(id, meta, req.ctx.password)
         log(id, kind, meta, req)
         ticket = want_ticket && !body.files.empty? ? issue_ticket(id, body) : nil
         Retrieved.new(id, meta, body, false, false, ticket)
