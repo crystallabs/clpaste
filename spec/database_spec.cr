@@ -8,6 +8,13 @@ describe Clpaste::Database do
     uri.password.should eq("p@:/w")
   end
 
+  it "masks the password in URLs" do
+    Clpaste::Database.masked("postgres://u:fir:st@db:5432/x?sslmode=require").should eq("postgres://u:***@db:5432/x?sslmode=require")
+    Clpaste::Database.masked("postgres://u:a/b@c@db/x").should eq("postgres://u:***@db/x")
+    Clpaste::Database.masked("postgres://u@db/x").should eq("postgres://u@db/x")
+    Clpaste::Database.masked("sqlite3://./clpaste.db").should eq("sqlite3://./clpaste.db")
+  end
+
   it "quotes identifiers and literals" do
     Clpaste::Database.ident(%(we"ird)).should eq(%("we""ird"))
     Clpaste::Database.literal("it's").should eq("'it''s'")

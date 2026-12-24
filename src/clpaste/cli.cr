@@ -120,6 +120,10 @@ module Clpaste
         if SECRET_KEYS.includes?(opt.key) && !value.empty?
           origin = origin.gsub(value, "…")
           value = "(set, #{value.size} chars)"
+        elsif opt.key == "db_url" && !value.empty?
+          masked = Database.masked(value)
+          origin = origin.gsub(value, masked)
+          value = masked
         end
         rows << {opt.key, value, origin}
       end
@@ -136,7 +140,7 @@ module Clpaste
       ::Log.setup(::Log::Severity.parse(Superconf.log_level), ::Log::IOBackend.new(STDERR))
       master = load_master_key
       url = Database.resolve
-      STDERR.puts "database: #{url.sub(/:[^:@\/]*@/, ":***@")}"
+      STDERR.puts "database: #{Database.masked(url)}"
       repo = Repo.new(url)
       svc = Service.new(repo, master)
       views = Views.new(Superconf.theme_dir)

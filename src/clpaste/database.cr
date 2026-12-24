@@ -63,6 +63,12 @@ module Clpaste
       DB.open(u.to_s) { |db| yield db }
     end
 
+    # *url* without its password, for output.
+    def self.masked(url : String) : String
+      # Up to the last "@": an unescaped password may contain anything.
+      url.sub(/\A([^:\/]+:\/\/[^:@\/]*):.*@/, "\\1:***@")
+    end
+
     # crystal-db wraps driver errors (DB::ConnectionRefused → PQ::PQError);
     # collect every message up the cause chain.
     def self.error_text(e : Exception) : String
