@@ -402,6 +402,8 @@ module Clpaste
       raw = @args.shift? || raise Fail.new("usage: clpaste get ID")
       id = Ids.normalize(raw) || raise Fail.new("not a valid paste ID: #{raw}")
       server = server_url
+      save_files = !text_only && !as_json
+      Dir.mkdir_p(out_dir) if save_files # while failing is still harmless
 
       # Ends on success or any other error; the server limits the attempts.
       j = loop do
@@ -439,10 +441,14 @@ module Clpaste
       title = j["title"]?.try(&.as_s?)
       creator = j["creator"]?.try(&.as_s?) # absent when the server hides paste metadata
       STDERR.puts "# paste #{j["id_fmt"]}#{creator ? " from #{creator}" : ""}#{title ? " — #{title}" : ""}"
-      print j["text"].as_s
+      # Files first: printing may end early (`clpaste get ID | head`).
       files = j["files"].as_a
-      unless files.empty? || text_only
-        Dir.mkdir_p(out_dir)
+      if save_files && !files.empty?
+        unless File::Info.writable?(out_dir)
+          STDERR.puts "# cannot write to #{out_dir}, using a temporary directory"
+          out_dir = File.tempname("clpaste")
+          Dir.mkdir(out_dir, 0o700)
+        end
         saved = [] of String
         files.each do |file|
           wanted = File.join(out_dir, File.basename(file["name"].as_s))
@@ -454,6 +460,7 @@ module Clpaste
           STDERR.puts "# saved #{path}#{path == wanted ? "" : " (#{wanted} is taken)"}"
         end
       end
+      print j["text"].as_s
       STDERR.puts "# #{j["message"]}"
     end
 
