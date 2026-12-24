@@ -71,6 +71,10 @@ module Clpaste
         puts "Usage: clpaste #{cmd} [options]\n\n" + self.class.options_help
         return
       end
+      if cmd.in?("serve", "keygen", "config") && !@args.empty?
+        STDERR.puts "error: unknown argument: #{@args.first} (see `clpaste #{cmd} --help`)"
+        exit 2
+      end
       case cmd
       when "serve"  then serve
       when "keygen" then puts Crypto.generate_master_key

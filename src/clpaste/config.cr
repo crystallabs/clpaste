@@ -86,7 +86,27 @@ module Clpaste
 
     def self.setup!(args : Bool = true)
       init
+      check_args!(ARGV) if args
       Superconf.configure!(args: args)
+    end
+
+    # What superconf would skip in silence: "--flag=true" and "--flag=false"
+    # for on/off options (rewritten here), and a final flag without its value.
+    private def self.check_args!(argv : Array(String))
+      Superconf.each do |opt|
+        if opt.bool?
+          argv.map! do |arg|
+            next arg unless arg.starts_with?("#{opt.cli}=")
+            case arg.partition('=')[2].downcase
+            when "true", "yes", "on", "1"  then opt.cli
+            when "false", "no", "off", "0" then opt.cli.sub("--", "--no-")
+            else                                raise Superconf::Error.new("#{opt.cli} is either on or off, not #{arg.inspect}")
+            end
+          end
+        elsif argv.last? == opt.cli
+          raise Superconf::Error.new("#{opt.cli} needs a value")
+        end
+      end
     end
 
     def self.list(value : String) : Array(String)
