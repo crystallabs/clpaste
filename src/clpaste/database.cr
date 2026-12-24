@@ -15,10 +15,9 @@ module Clpaste
 
     DEFAULT_SQLITE = "sqlite3://./clpaste.db"
 
-    def self.resolve : String
-      url = Superconf.db_url.presence || (pg_configured? ? pg_url : DEFAULT_SQLITE)
-      ensure!(url)
-      url
+    # The configured database; `ensure!` makes sure it is there.
+    def self.url : String
+      Superconf.db_url.presence || (pg_configured? ? pg_url : DEFAULT_SQLITE)
     end
 
     def self.pg_configured? : Bool
@@ -75,7 +74,7 @@ module Clpaste
       msgs = [] of String
       cur = e
       while cur
-        msgs << cur.message.to_s
+        cur.message.presence.try { |msg| msgs << msg }
         cur = cur.cause
       end
       msgs.join(" <- ")

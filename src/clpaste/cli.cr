@@ -137,11 +137,14 @@ module Clpaste
     # ---- server ---------------------------------------------------------------
 
     private def serve
-      ::Log.setup(::Log::Severity.parse(Superconf.log_level), ::Log::IOBackend.new(STDERR))
-      master = load_master_key
-      url = Database.resolve
-      STDERR.puts "database: #{Database.masked(url)}"
-      repo = Repo.new(url)
+      level = ::Log::Severity.parse?(Superconf.log_level) || raise Fail.new("invalid log_level: #{Superconf.log_level}")
+      ::Log.setup(level, ::Log::IOBackend.new(STDERR))
+      master = begin
+        load_master_key
+      rescue e : Crypto::Error
+        raise Fail.new(e.message)
+      end
+      repo = open_repo
       svc = Service.new(repo, master)
       views = Views.new(Superconf.theme_dir)
       oidc = OIDC.new(Superconf.oidc_issuer, Superconf.oidc_client_id, Superconf.oidc_client_secret,
@@ -153,6 +156,19 @@ module Clpaste
         STDERR.puts "OIDC not configured; only the basic-auth admin (#{Superconf.admin_user}) can sign in"
       end
       Server.new(svc, views, oidc, repo).run
+    end
+
+    private def open_repo : Repo
+      url = Database.url
+      STDERR.puts "database: #{Database.masked(url)}"
+      begin
+        Database.ensure!(url)
+        Repo.new(url)
+      rescue e
+        # The SQLite driver gives no reason when it cannot open the file.
+        reason = Database.error_text(e).presence || "cannot open it; does its directory exist, and is it writable?"
+        raise Fail.new("cannot use the database: #{reason}")
+      end
     end
 
     # CLPASTE_MASTER_KEY wins; otherwise the key lives in key_file, generated on
