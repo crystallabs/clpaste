@@ -164,12 +164,16 @@ module Clpaste
       ttl = f.has_key?("ttl_hours") ? f["ttl_hours"].presence.try { |val| float!(val, "Expiry") } : Superconf.default_ttl_hours
       max_views = f.has_key?("max_views") ? f["max_views"].presence.try { |val| int!(val, "Max views") } : default_max_views(f["visibility"]? || "guests")
       max_views = nil if max_views == 0
+      emails = Config.expand_emails(Config.list(f["emails"]?.to_s))
+      if !emails.empty? && Meta.audience(f["visibility"]? || "guests") == "guests"
+        raise Service::Error.new("invalid", "An email restriction needs users or admins visibility: guests are not signed in")
+      end
       input = Service::Input.new(
         title: f["title"]?.try(&.strip).presence,
         text: f["text"]?.to_s,
         files: files,
         visibility: f["visibility"]? || "guests",
-        emails: Config.expand_emails(Config.list(f["emails"]?.to_s)),
+        emails: emails,
         ips: Config.list(f["ips"]?.to_s),
         pin: pin,
         password: password,

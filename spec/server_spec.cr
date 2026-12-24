@@ -486,6 +486,17 @@ describe Clpaste::Server do
     end
   end
 
+  it "refuses an email restriction that could not be enforced" do
+    idp.email = "alice@example.com"
+    alice = Browser.new(base)
+    alice.login
+    fields = {"text" => "x", "pin" => "", "emails" => "bob@example.com"}
+    r = alice.multipart("/paste", fields.merge({"visibility" => "guests"}))
+    r.status_code.should eq(400)
+    r.body.should contain("email restriction needs")
+    alice.multipart("/paste", fields.merge({"visibility" => "users"})).status_code.should eq(200)
+  end
+
   it "requires POST for logout and rejects cross-site form posts" do
     idp.email = "alice@example.com"
     alice = Browser.new(base)
