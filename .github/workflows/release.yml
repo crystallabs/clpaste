@@ -55,6 +55,12 @@ jobs:
       - name: Build static binary (Linux)
         if: matrix.os == 'linux'
         run: |
+          # Docker Hub now and then refuses a pull; that must not fail the build.
+          for delay in 15 30 60 120 0; do
+            docker pull "crystallang/crystal:$CRYSTAL_VERSION-alpine" && break
+            [ "$delay" = 0 ] && exit 1
+            sleep "$delay"
+          done
           docker run --rm -v "$PWD:/app" -w /app -e CLPASTE_GIT_SHA="$(git rev-parse --short HEAD)" \
             "crystallang/crystal:$CRYSTAL_VERSION-alpine" sh -ec '
             apk add --no-cache sqlite-static sqlite-dev libxml2-static libxml2-dev yaml-static yaml-dev \
