@@ -369,35 +369,34 @@ module Clpaste
       id = Ids.normalize(raw) || raise Fail.new("not a valid paste ID: #{raw}")
       server = server_url
 
-      j = nil.as(JSON::Any?)
-      3.times do
+      # Ends on success or any other error; the server limits the attempts.
+      j = loop do
         headers = client_headers(server)
         headers["X-Clpaste-Pin"] = pin.to_s unless pin.to_s.empty?
         headers["X-Clpaste-Password"] = password.to_s unless password.to_s.empty?
         res = HTTP::Client.get("#{server}/api/pastes/#{id}", headers: headers)
-        j = parse_json(res)
-        break if res.success?
-        code = j["error"]?.try(&.as_s?)
+        reply = parse_json(res)
+        break reply if res.success?
+        code = reply["error"]?.try(&.as_s?)
         case code
         when "need_pin", "bad_pin"
-          STDERR.puts j["message"] if code == "bad_pin"
+          STDERR.puts reply["message"] if code == "bad_pin"
           raise Fail.new("PIN required (use --pin)") unless STDIN.tty?
           STDERR.print "PIN: "
-          pin = STDIN.gets.to_s.strip
+          pin = STDIN.gets.try(&.strip) || raise Fail.new("no PIN given")
         when "need_password", "bad_password"
-          STDERR.puts j["message"] if code == "bad_password"
+          STDERR.puts reply["message"] if code == "bad_password"
           raise Fail.new("password required (use --password)") unless STDIN.tty?
           STDERR.print "Password: "
-          password = STDIN.noecho { STDIN.gets.to_s.strip }
+          password = STDIN.noecho { STDIN.gets.try(&.strip) }
           STDERR.puts
+          raise Fail.new("no password given") unless password
         when "need_login"
           raise Fail.new("this paste requires login: run `clpaste login`")
         else
-          raise Fail.new("#{j["message"]?.try(&.as_s?) || "failed"} (#{code || res.status_code})")
+          raise Fail.new("#{reply["message"]?.try(&.as_s?) || "failed"} (#{code || res.status_code})")
         end
       end
-      j = j || raise Fail.new("no response from server")
-      raise Fail.new(j["message"]?.try(&.as_s?) || "failed") if j["error"]?
 
       if as_json
         puts j.to_json
