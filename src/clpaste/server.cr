@@ -155,6 +155,9 @@ module Clpaste
           message(req, status == 429 ? "Slow down" : "Error", e.message.to_s, status, status == 429 ? "warning" : "danger")
         end
       end
+    rescue e : CappedIO::Broken
+      Log.debug { "#{ctx.request.method} #{ctx.request.path}: could not read the body: #{e.message}" }
+      ctx.response.status_code = 400
     rescue e : HTTP::Server::ClientError
       raise e # the client went away; the HTTP server handles it
     rescue e

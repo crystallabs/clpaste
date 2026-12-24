@@ -75,8 +75,11 @@ module Clpaste
       def initialize(@io : IO, @limit : Int64)
       end
 
+      # The client went away while sending, or its body is garbled.
+      class Broken < Exception; end
+
       def read(slice : Bytes) : Int32
-        n = @io.read(slice)
+        n = guard { @io.read(slice) }
         @limit -= n
         raise Service::Error.new("invalid", "Request too large") if @limit < 0
         n
@@ -85,7 +88,13 @@ module Clpaste
       # Lets the multipart parser scan whole buffers instead of single bytes.
       # What it consumes still goes through #read (via IO#skip).
       def peek : Bytes?
-        @io.peek
+        guard { @io.peek }
+      end
+
+      private def guard(&)
+        yield
+      rescue e : IO::Error
+        raise Broken.new(e.message, cause: e)
       end
 
       def write(slice : Bytes) : NoReturn
@@ -115,7 +124,7 @@ module Clpaste
       return if (len = req.request.content_length) && len > limit
       return if req.request.headers["Expect"]?
       req.request.body.try { |body| CappedIO.new(body, limit).skip_to_end }
-    rescue Service::Error | IO::Error
+    rescue Service::Error | CappedIO::Broken
       # too large after all, or the client is gone
     end
 
