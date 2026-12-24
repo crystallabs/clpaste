@@ -177,7 +177,7 @@ module Clpaste
         session = @repo.find_session(c.value)
         session = nil if session && session.token?
       end
-      identity = session.try { |sess| Identity.new(sess.email, sess.name, sess.admin?, sess.token?) }
+      identity = session.try { |sess| Identity.new(sess.email, sess.name, sess.admin? && Config.still_admin?(sess.email), sess.token?) }
       identity ||= basic_identity(r.headers["Authorization"]?, ip)
       Req.new(ctx, ip, identity, session, cli, r.headers["User-Agent"]?.try(&.scrub), Config.base_url || Net.request_base_url(r, @trusted))
     end

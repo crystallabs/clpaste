@@ -729,6 +729,13 @@ describe Clpaste::Server do
     begin
       root.login
       root.get("/pastes").body.should contain("All pastes on this server")
+      # Taken off the list, the open session loses the role; back on, it returns.
+      Superconf.admin_claim = ""
+      Superconf.admin_domains = "corp.example"
+      root.get("/pastes").status_code.should eq(403)
+      Superconf.admin_domains = "Example.ORG, @corp.example"
+      Superconf.admin_claim = "groups=clpaste-admins"
+      root.get("/pastes").status_code.should eq(200)
       # Same domain rule for the CLI token path.
       idp.email = "erin@corp.example"
       Browser.new(base).login.headers["Set-Cookie"].should_not be_nil

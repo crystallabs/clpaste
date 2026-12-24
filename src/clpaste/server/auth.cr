@@ -14,7 +14,7 @@ module Clpaste
       return if limit > 0 && count_attempt(failures, add: 0) >= limit # not even the right password, or guessing could go on
       user, _, pw = Base64.decode_string(auth[6..].strip).partition(':')
       ok = Crypto.constant_equal?(user, Superconf.admin_user) & Crypto.constant_equal?(pw, Superconf.admin_password)
-      return Identity.new("#{user}@local", user, true, false) if ok
+      return Identity.new(Config.local_admin, user, true, false) if ok
       n = count_attempt(failures)
       Log.warn { "wrong basic-auth credentials from #{ip}#{n == limit ? "; ignoring any for a minute" : ""}" }
       nil

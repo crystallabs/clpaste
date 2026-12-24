@@ -188,7 +188,9 @@ Notable ones:
   and manual expiry require an admin. Guest creation is rate limited like
   viewing.
 * `admin_emails` / `admin_domains` / `admin_claim` — who gets the admin role
-  on OIDC login (any rule suffices). With `admin_domains` set, every other
+  on OIDC login (any rule suffices). Removing an email or domain takes
+  effect on existing sessions at the next restart; losing the claim, at the
+  next login. With `admin_domains` set, every other
   signed-in user is a *plain user*: they may create pastes and view them
   like any guest, but the permission options and the `/pastes` pages are gone.
   The first admin domain also completes bare account names in email

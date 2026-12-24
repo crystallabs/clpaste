@@ -116,11 +116,26 @@ module Clpaste
     # Admin rules for OIDC users, any of which suffices: listed email, listed
     # email domain, or a matching claim.
     def self.admin?(email : String, claims : JSON::Any) : Bool
+      admin_address?(email) || OIDC.claim_match?(Superconf.admin_claim, claims)
+    end
+
+    private def self.admin_address?(email : String) : Bool
       email = email.downcase
       domain = email.partition('@')[2]
-      admin_emails.includes?(email) ||
-        (!domain.empty? && admin_domains.includes?(domain)) ||
-        OIDC.claim_match?(Superconf.admin_claim, claims)
+      admin_emails.includes?(email) || (!domain.empty? && admin_domains.includes?(domain))
+    end
+
+    # Could a session that was admin at login still be one under the current
+    # rules? Claims are not stored, so a claim rule gets the benefit of the
+    # doubt until the session ends.
+    def self.still_admin?(email : String) : Bool
+      admin_address?(email) || !Superconf.admin_claim.empty? ||
+        (!Superconf.admin_password.empty? && email == local_admin) # a CLI token of the basic-auth admin
+    end
+
+    # The basic-auth admin's identity.
+    def self.local_admin : String
+      "#{Superconf.admin_user}@local"
     end
 
     # Are signed-in non-admin users plain users (paste form only) rather than
