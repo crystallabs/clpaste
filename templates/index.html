@@ -9,7 +9,8 @@
       <input class="form-control" name="title" placeholder="Title (optional)" value="{{ f.title }}">
     </div>
     <div class="mb-3">
-      <textarea class="form-control mono" name="text" rows="16" placeholder="Paste text here…">{{ f.text }}</textarea>
+      <textarea class="form-control mono" name="text" rows="16" placeholder="Paste text here…">
+{# HTML drops this first newline, instead of one from the text. #}{{ f.text }}</textarea>
     </div>
     <div class="mb-3">
       <label class="form-label">Attachments <span class="text-secondary form-text-sm">(select several with Ctrl/Shift or drag &amp; drop; max {{ max_attachments }} files, {{ max_file_mb }} MB each, {{ max_size_mb }} MB total)</span></label>

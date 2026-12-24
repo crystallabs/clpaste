@@ -500,6 +500,17 @@ describe Clpaste::Server do
     alice.multipart("/paste", fields.merge({"visibility" => "users"})).status_code.should eq(200)
   end
 
+  it "shows text that starts with a blank line in full" do
+    idp.email = "alice@example.com"
+    alice = Browser.new(base)
+    alice.login
+    r = alice.multipart("/paste", {"text" => "\nsecond", "visibility" => "public", "pin" => ""})
+    id = r.body.match!(/\/p\/([0-9-]+)/)[1]
+    alice.get("/p/#{id}").body.should contain(%(id="t">\n\nsecond</pre>)) # HTML drops the first one
+    e = alice.multipart("/paste", {"text" => "\nsecond", "visibility" => "public", "pin" => "1"})
+    e.body.should contain("\n\nsecond</textarea>")
+  end
+
   it "requires POST for logout and rejects cross-site form posts" do
     idp.email = "alice@example.com"
     alice = Browser.new(base)

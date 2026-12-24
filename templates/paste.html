@@ -14,7 +14,8 @@
       <button class="btn btn-sm btn-outline-secondary" type="button" id="copy">Copy</button>
     </span>
   </div>
-  <pre class="card-body paste-text mb-0" id="t">{{ text }}</pre>
+  <pre class="card-body paste-text mb-0" id="t">
+{# HTML drops this first newline, instead of one from the text. #}{{ text }}</pre>
 </div>
 <script nonce="{{ nonce }}">
   (function(){
