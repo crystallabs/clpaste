@@ -11,8 +11,7 @@ services:
     volumes:
       - clpaste-data:/data
     # For PostgreSQL instead of SQLite: uncomment the db service below and set in .env
-    #   CLPASTE_DB_URL=  PGHOST=db  POSTGRES_USER_PASSWORD=...  POSTGRES_PASSWORD=...
-    # (CLPASTE_DB_URL must be empty so the PG* variables are used.)
+    #   PGHOST=db  POSTGRES_USER_PASSWORD=...  POSTGRES_PASSWORD=...
     # depends_on: [db]
 
   # db:

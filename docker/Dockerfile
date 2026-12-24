@@ -17,10 +17,11 @@ COPY --from=build /src/bin/clpaste /usr/local/bin/clpaste
 USER clpaste
 VOLUME /data
 ENV CLPASTE_KEY_FILE=/data/clpaste.key CLPASTE_BIND=0.0.0.0 CLPASTE_PORT=8080
-# SQLite lands in /data unless PG*/POSTGRES_* or CLPASTE_DB_URL are given.
-ENV CLPASTE_DB_URL=sqlite3:///data/clpaste.db
+# The default database is ./clpaste.db: SQLite lands in /data unless
+# PG*/POSTGRES_* or CLPASTE_DB_URL are given.
+WORKDIR /data
 EXPOSE 8080
-HEALTHCHECK CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1
+HEALTHCHECK CMD wget -qO- "http://127.0.0.1:${CLPASTE_PORT}/healthz" || exit 1
 ENTRYPOINT ["clpaste"]
 CMD ["serve"]
 

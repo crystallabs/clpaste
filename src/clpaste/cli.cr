@@ -161,6 +161,9 @@ module Clpaste
     private def open_repo : Repo
       url = Database.url
       STDERR.puts "database: #{Database.masked(url)}"
+      if !url.starts_with?("postgres") && Database.pg_configured?
+        STDERR.puts "note: db_url (CLPASTE_DB_URL) is set, so the PostgreSQL settings (PG*, POSTGRES_*) are not used"
+      end
       begin
         Database.ensure!(url)
         Repo.new(url)
