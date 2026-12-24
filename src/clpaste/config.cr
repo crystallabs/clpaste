@@ -84,9 +84,9 @@ module Clpaste
       Superconf.env_prefix = "CLPASTE_"
     end
 
-    def self.setup!
+    def self.setup!(args : Bool = true)
       init
-      Superconf.configure!
+      Superconf.configure!(args: args)
     end
 
     def self.list(value : String) : Array(String)

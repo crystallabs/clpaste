@@ -9,6 +9,8 @@ module Clpaste
   class CLI
     class Fail < Exception; end
 
+    CLIENT_COMMANDS = %w[login logout whoami put get]
+
     record Creds, server : String, token : String, email : String do
       include JSON::Serializable
     end
@@ -84,6 +86,9 @@ module Clpaste
         STDERR.puts "unknown command: #{cmd}\n\n#{self.class.usage}"
         exit 2
       end
+    rescue e : Superconf::Error
+      STDERR.puts "configuration error: #{e.message}"
+      exit 2
     rescue e : OptionParser::Exception
       STDERR.puts "error: #{e.message} (see `clpaste #{cmd} --help`)"
       exit 2
@@ -214,7 +219,7 @@ module Clpaste
       OptionParser.parse(@args) do |parser|
         parser.banner = "Usage: clpaste login [--server URL] [--no-browser]"
         parser.on("--no-browser", "Print the URL instead of opening a browser; paste the code back") { no_browser = true }
-        parser.on("-h", "--help", "Help") { puts parser; exit }
+        common_options parser
       end
       server = server_url
       verifier = Crypto.token(48)
@@ -271,11 +276,20 @@ module Clpaste
     rescue
     end
 
+    # Options every client command takes.
+    private def common_options(parser : OptionParser)
+      parser.on("--server URL", "Server to talk to (default: the one from `clpaste login`)") { |v| Superconf.server = v }
+      parser.on("--credentials-file FILE", "Where the login is stored") { |v| Superconf.credentials_file = v }
+      parser.on("--cli-header NAME", "Header marking CLI requests, if the server uses another") { |v| Superconf.cli_header = v }
+      parser.on("--config FILE", "Load a YAML/JSON config file") { |v| Superconf.load_file v }
+      parser.on("-h", "--help", "Help") { puts parser; exit }
+    end
+
     # For the commands without options of their own.
     private def parse_no_args(name : String, description : String)
       OptionParser.parse(@args) do |parser|
         parser.banner = "Usage: clpaste #{name}\n#{description}"
-        parser.on("-h", "--help", "Help") { puts parser; exit }
+        common_options parser
       end
       raise Fail.new("unexpected argument: #{@args.first}") unless @args.empty?
     end
@@ -344,8 +358,8 @@ module Clpaste
         parser.on("--no-admin-manage", "Admins may not expire/delete the paste (default: may)") { fields["admin_manage"] = "false" }
         parser.on("--log-ips", "Record viewer IPs in the audit log") { fields["log_ips"] = "true" }
         parser.on("--json", "Machine-readable output") { as_json = true }
-        parser.on("-h", "--help", "Help") { puts parser; exit }
-        parser.unknown_args { |rest, _| files = rest }
+        common_options parser
+        parser.unknown_args { |before, after_dashes| files = before + after_dashes }
       end
       server = server_url
       unless text_given
@@ -398,7 +412,7 @@ module Clpaste
         parser.on("-f", "--force", "Overwrite existing files (default: save under a free name)") { force = true }
         parser.on("--text-only", "Don't save attachments") { text_only = true }
         parser.on("--json", "Print the raw JSON response") { as_json = true }
-        parser.on("-h", "--help", "Help") { puts parser; exit }
+        common_options parser
       end
       raw = @args.shift? || raise Fail.new("usage: clpaste get ID")
       id = Ids.normalize(raw) || raise Fail.new("not a valid paste ID: #{raw}")

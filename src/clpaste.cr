@@ -20,7 +20,9 @@ module Clpaste
       return
     end
     begin
-      Config.setup! # consumes recognised --flags from ARGV; subcommand flags remain
+      # Consumes the server's --flags from ARGV, unless a client command
+      # comes first: those have their own, with values that may look alike.
+      Config.setup!(args: !ARGV.first.in?(CLI::CLIENT_COMMANDS))
     rescue e : Superconf::Error
       STDERR.puts "configuration error: #{e.message}"
       exit 2
