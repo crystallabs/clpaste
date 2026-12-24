@@ -105,7 +105,11 @@ module Clpaste
       server = bind
       check_oidc
       spawn sweeper
+      # Explicit, since PID 1 (in a container) gets no default handlers.
+      {Signal::INT, Signal::TERM}.each &.trap { server.close unless server.closed? }
       server.listen
+      Log.info { "shutting down" }
+      @repo.close
     end
 
     # Fetches the provider's discovery document once at startup so a wrong
