@@ -84,7 +84,14 @@ module Clpaste
         STDERR.puts "unknown command: #{cmd}\n\n#{self.class.usage}"
         exit 2
       end
-    rescue e : Fail
+    rescue e : OptionParser::Exception
+      STDERR.puts "error: #{e.message} (see `clpaste #{cmd} --help`)"
+      exit 2
+    rescue e : IO::Error
+      raise e if e.message.to_s.includes?("Broken pipe") # see Clpaste.main
+      STDERR.puts "error: #{e.message}"
+      exit 1
+    rescue e : Fail | OpenSSL::Error
       STDERR.puts "error: #{e.message}"
       exit 1
     end
