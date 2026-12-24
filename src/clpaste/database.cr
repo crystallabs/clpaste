@@ -80,6 +80,15 @@ module Clpaste
       msgs.join(" <- ")
     end
 
+    # SQLSTATE 3D000 (invalid_catalog_name) anywhere up the cause chain.
+    def self.missing_database?(e : Exception?) : Bool
+      while e
+        return true if e.is_a?(PQ::PQError) && e.field_message(:code) == "3D000"
+        e = e.cause
+      end
+      false
+    end
+
     def self.ident(name : String) : String
       %("#{name.gsub('"', "\"\"")}")
     end
@@ -111,7 +120,7 @@ module Clpaste
       uri = URI.parse(url)
       check_sslmode!(uri)
       dbname = URI.decode(uri.path.lstrip('/'))
-      raise "invalid PostgreSQL database name #{dbname.inspect}" unless dbname =~ /\A[A-Za-z_][A-Za-z0-9_\-]*\z/
+      raise "no database name in the PostgreSQL URL" if dbname.empty?
       role = uri.user.presence || "clpaste"
 
       if spw = Superconf.pg_superuser_password.presence
@@ -142,7 +151,7 @@ module Clpaste
         DB.open(url, &.scalar("SELECT 1"))
         return
       rescue e
-        raise e unless error_text(e).includes?("does not exist")
+        raise e unless missing_database?(e)
       end
 
       # Create it as the app role (needs CREATEDB), via a maintenance DB.

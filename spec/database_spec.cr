@@ -29,6 +29,15 @@ describe Clpaste::Database do
     expect_raises(Exception, "not supported") { Clpaste::Database.ensure!("postgres://u@127.0.0.1:1/x?sslmode=verify-full") }
   end
 
+  it "recognises a missing database whatever the message says" do
+    err = ->(code : String) do
+      field = PQ::Frame::ErrorResponse::Field
+      PQ::PQError.new([field.new(:code, code, 67_u8), field.new(:message, "Datenbank existiert nicht", 77_u8)])
+    end
+    Clpaste::Database.missing_database?(DB::ConnectionRefused.new(cause: err.call("3D000"))).should be_true
+    Clpaste::Database.missing_database?(err.call("28P01")).should be_false
+  end
+
   it "ignores sqlite URLs" do
     Clpaste::Database.ensure!("sqlite3://x.db")
   end
