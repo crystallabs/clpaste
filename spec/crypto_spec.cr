@@ -72,6 +72,11 @@ describe Clpaste::Net do
     Clpaste::Net.cidr_match?("10.0.0.1", "::ffff:10.0.0.1").should be_true
     Clpaste::Net.cidr_match?("garbage", "10.0.0.1").should be_false
     Clpaste::Net.valid_cidr?("10.0.0.0/33").should be_false
+    # X-Forwarded-For entries as some proxies write them
+    {"1.2.3.4" => "1.2.3.4", "1.2.3.4:5678" => "1.2.3.4", "2001:db8::1" => "2001:db8::1",
+     "[2001:db8::1]:5678" => "2001:db8::1", "[2001:db8::1]" => "2001:db8::1", "junk" => "junk"}.each do |given, addr|
+      Clpaste::Net.without_port(given).should eq(addr)
+    end
     Clpaste::Net.valid_cidr?("::1").should be_true
   end
 

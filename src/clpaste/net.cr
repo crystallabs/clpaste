@@ -84,13 +84,18 @@ module Clpaste::Net
     "#{scheme}://#{host}"
   end
 
+  # "1.2.3.4:5678" => "1.2.3.4", "[2001:db8::1]:5678" => "2001:db8::1"
+  def self.without_port(addr : String) : String
+    addr.match(/\A(\d+\.\d+\.\d+\.\d+):\d+\z/).try(&.[1]) || addr.match(/\A\[([^\]]+)\](?::\d+)?\z/).try(&.[1]) || addr
+  end
+
   # Client IP honouring X-Forwarded-For only when the peer is a trusted proxy.
   def self.client_ip(request : HTTP::Request, trusted : Array(String)) : String
     peer = peer_ip(request)
     return peer unless trusted_peer?(request, trusted)
     xff = request.headers["X-Forwarded-For"]?
     return peer unless xff
-    hops = xff.split(',').map(&.strip).reject(&.empty?)
+    hops = xff.scrub.split(',').map { |hop| without_port(hop.strip) }.reject(&.empty?)
     # Walk from the right, skipping trusted proxies; first untrusted hop is the client.
     hops.reverse_each do |hop|
       return hop unless any_match?(trusted, hop)
