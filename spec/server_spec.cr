@@ -708,6 +708,7 @@ describe Clpaste::Server do
       form.body.should_not contain(%(href="/pastes"))
       r = user.multipart("/paste", {"text" => "plain", "visibility" => "private", "team_meta" => "true", "pin" => "", "max_views" => "0"})
       r.status_code.should eq(200)
+      r.body.should_not contain(%(href="/pastes"))
       id = must(r.body.match(/\/p\/(\d{3}-\d{3}-\d{3})/))[1]
       user.get("/pastes").status_code.should eq(403)
       user.get("/pastes/#{id}").status_code.should eq(403)
