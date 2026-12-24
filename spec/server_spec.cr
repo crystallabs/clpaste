@@ -59,7 +59,7 @@ end
 # Tiny cookie-carrying client that does not follow redirects.
 class Browser
   property cookie : String? = nil
-  property login_cookie : String? = nil
+  getter login_cookies = {} of String => String
   @base : String
 
   def initialize(@base)
@@ -68,13 +68,13 @@ class Browser
   def req(method, path, body = nil, headers = HTTP::Headers.new)
     jar = [] of String
     cookie.try { |value| jar << "clpaste_session=#{value}" }
-    login_cookie.try { |value| jar << "clpaste_login=#{value}" }
+    login_cookies.each { |name, value| jar << "#{name}=#{value}" }
     headers["Cookie"] = jar.join("; ") unless jar.empty?
     res = HTTP::Client.exec(method, @base + path, headers: headers, body: body)
     if (sc = res.headers["Set-Cookie"]?) && (m = sc.match(/clpaste_session=([^;]*)/))
       @cookie = m[1].empty? ? nil : m[1]
     end
-    res.headers["Set-Cookie"]?.try(&.match(/clpaste_login=([^;]*)/)).try { |found| @login_cookie = found[1] }
+    res.headers["Set-Cookie"]?.try(&.match(/(clpaste_login_[^=]*)=([^;]*)/)).try { |found| login_cookies[found[1]] = found[2] }
     res
   end
 
@@ -829,6 +829,16 @@ describe Clpaste::Server do
     victim.get("/login")
     victim.get(callback).status_code.should eq(400)
     victim.login.status_code.should eq(302)
+  end
+
+  it "lets logins in several tabs finish in any order" do
+    b = Browser.new(base)
+    targets = (1..2).map { b.get("/login").headers["Location"] }
+    callbacks = targets.map { |to_idp| {to_idp, URI.parse(HTTP::Client.get(to_idp).headers["Location"]).request_target} }
+    callbacks.each do |to_idp, callback|
+      HTTP::Client.get(to_idp) # the fake provider only knows the latest nonce
+      b.get(callback).status_code.should eq(302)
+    end
   end
 
   it "accepts same-origin posts on base_url's host and on the one requested" do
