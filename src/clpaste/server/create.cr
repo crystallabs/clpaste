@@ -137,21 +137,35 @@ module Clpaste
       ct = r.headers["Content-Type"]?.to_s
       if ct.starts_with?("multipart/form-data")
         boundary = MIME::Multipart.parse_boundary(ct) || raise Service::Error.new("invalid", "Malformed multipart body")
-        HTTP::FormData.parse(capped, boundary) do |part|
-          if fn = part.filename.presence
-            data = part.body.getb_to_end
-            files << Attachment.new(File.basename(fn.scrub), (part.headers["Content-Type"]? || "application/octet-stream").scrub, data)
+        MIME::Multipart.parse(capped, boundary) do |headers, content|
+          name, filename = disposition(headers["Content-Disposition"]?.to_s.scrub)
+          if filename
+            data = content.getb_to_end
+            files << Attachment.new(File.basename(filename), (headers["Content-Type"]? || "application/octet-stream").scrub, data)
             raise Service::Error.new("invalid", "Too many attachments") if files.size > Superconf.max_attachments
           else
-            fields[part.name] = field_value(part.name, part.body.gets_to_end)
+            fields[name] = field_value(name, content.gets_to_end)
           end
         end
       else
         URI::Params.parse(capped.gets_to_end).each { |k, v| fields[k] = field_value(k, v) }
       end
       {fields, files}
-    rescue HTTP::FormData::Error | MIME::Multipart::Error | ArgumentError # the last from bad part headers
+    rescue MIME::Multipart::Error | ArgumentError # the last from bad part headers
       raise Service::Error.new("invalid", "Malformed multipart body")
+    end
+
+    # Field name and file name (nil for a plain field) of a form part. The
+    # standard library's parser cannot handle ";" within a name. A quote ends
+    # a value only before ";" or the end: browsers leave backslashes alone,
+    # while other clients escape quotes with them.
+    private def disposition(header : String) : {String, String?}
+      values = {} of String => String
+      header.scan(/;\s*(name|filename)=(?:"(.*?)"(?=\s*(?:;|\z))|([^\s";]+))/i) do |found|
+        values[found[1].downcase] ||= found[2]?.try(&.gsub(/\\(["\\])/, "\\1")) || found[3]? || ""
+      end
+      name = values["name"]? || raise Service::Error.new("invalid", "Malformed multipart body")
+      {name, values["filename"]?.presence}
     end
 
     # Everything but the content and the password is matched against regexes,

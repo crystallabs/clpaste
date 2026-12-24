@@ -473,6 +473,16 @@ describe Clpaste::Server do
     id = r.body.match!(/\/p\/([0-9-]+)/)[1]
     href = alice.get("/p/#{id}").body.match!(/href="(\/p\/[0-9]+\/f\/0\?t=[^"]+)"/)[1]
     alice.get(href).body.should eq("data")
+    # Names that need care: as browsers send them, and as Crystal's client does.
+    part = ->(filename : String) { %(--x\r\nContent-Disposition: form-data; name="files"; filename="#{filename}"\r\n\r\nd\r\n) }
+    body = part.call("a;b.txt") + part.call("notes\\") + part.call(%(say \\"hi\\".txt)) + part.call("") +
+           "--x\r\nContent-Disposition: form-data; name=\"text\"\r\n\r\nt\r\n--x--\r\n"
+    r = alice.req("POST", "/api/pastes", body, HTTP::Headers{"Content-Type" => "multipart/form-data; boundary=x"})
+    r.status_code.should eq(201)
+    must(svc.meta_for(JSON.parse(r.body)["id"].as_s))[1].attachments.map(&.name).should eq(["a;b.txt", "notes\\", %(say "hi".txt)])
+    alice.req("POST", "/api/pastes", "--x\r\nContent-Disposition: form-data; name=\r\n\r\nd\r\n--x--\r\n",
+      HTTP::Headers{"Content-Type" => "multipart/form-data; boundary=x"}).status_code.should eq(400)
+    alice.get("/view?id=%FF123456789").status_code.should eq(302)
   end
 
   it "rejects invalid numeric fields instead of weakening protections" do

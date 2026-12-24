@@ -10,7 +10,7 @@ module Clpaste::Ids
   # Strips dashes, spaces and anything non-digit. Returns nil if the result
   # is not a plausible ID (6..18 digits).
   def self.normalize(input : String) : String?
-    d = input.gsub(/[^0-9]/, "")
+    d = input.scrub.gsub(/[^0-9]/, "")
     return if d.size < 6 || d.size > 18
     d
   end
