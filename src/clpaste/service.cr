@@ -329,7 +329,8 @@ module Clpaste
 
     def list_all(limit : Int32? = nil, offset : Int64 = 0) : Array({Repo::Row, Meta})
       @repo.all_pastes(limit, offset).compact_map do |row|
-        {row, open_meta(row)}
+        meta = open_meta(row)
+        {row, meta} unless deletion_due?(meta)
       rescue e : Crypto::Error
         Log.warn { "list: skipping #{row.id}: #{e.message}" }
         nil
@@ -396,9 +397,13 @@ module Clpaste
       delete_if_due(id, meta, now) if delete_due
     end
 
+    private def deletion_due?(meta : Meta, now = Time.utc) : Bool
+      (due = meta.delete_at) ? due <= now : false
+    end
+
     # Remove every trace of a paste whose deletion deadline has passed.
     private def delete_if_due(id : String, meta : Meta, now = Time.utc) : Bool
-      return false unless (da = meta.delete_at) && da <= now
+      return false unless deletion_due?(meta, now)
       @repo.delete_paste(id)
       Log.info { "paste #{id} deleted (#{meta.delete_desc})" }
       true

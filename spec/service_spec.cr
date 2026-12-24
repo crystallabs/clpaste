@@ -225,6 +225,7 @@ describe Clpaste::Service do
     c = svc.create(input("late", visibility: "public", delete_after_hours: 0.0001, delete_on_retrieval: true), alice, sreq(alice))
     svc.retrieve(c.id, sreq(nil), false).body.text.should eq("late")
     sleep 0.5.seconds
+    svc.list_all.should be_empty
     expect_error("not_found") { svc.retrieve(c.id, sreq(nil), false) }
     svc.meta_for(c.id).should be_nil
     svc.repo.log_for(c.id).should be_empty
