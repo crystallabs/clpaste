@@ -233,7 +233,7 @@ module Clpaste
         spawn { srv.listen }
         url = "#{server}/cli/auth?port=#{addr.port}&state=#{state}&challenge=#{challenge}"
         STDERR.puts "Opening browser for sign-in. If it does not open, visit:\n\n  #{url}\n"
-        open_browser(url)
+        spawn { open_browser(url) } # xdg-open may last as long as the browser
         select
         when c = ch.receive
           code = c
