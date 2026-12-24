@@ -21,7 +21,14 @@
   (function(){
     var pre = document.getElementById('t'), btn = document.getElementById('b64toggle');
     var raw = pre.textContent, enc = null;
-    document.getElementById('copy').addEventListener('click', function(){ navigator.clipboard.writeText(pre.textContent); });
+    var copy = document.getElementById('copy');
+    function done(){ copy.textContent = 'Copied'; setTimeout(function(){ copy.textContent = 'Copy'; }, 1500); }
+    function select(){ var s = getSelection(); s.removeAllRanges(); s.selectAllChildren(pre); }
+    copy.addEventListener('click', function(){
+      if (navigator.clipboard) { navigator.clipboard.writeText(pre.textContent).then(done, select); return; }
+      select(); // no clipboard API on plain http
+      if (document.execCommand('copy')) done();
+    });
     btn.addEventListener('click', function(){
       if (pre.textContent === raw) {
         if (enc === null) {
