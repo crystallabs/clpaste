@@ -189,6 +189,8 @@ describe Clpaste::Server do
     ok.body.scan(/\/f\/\d+\?t=/).size.should eq(2)
     dl.headers["Content-Disposition"].should contain("note.txt")
     dl.headers["Cache-Control"].should eq("no-store")
+    anon.get(href.sub("/f/0", "/f/x")).status_code.should eq(404)
+    anon.get(href.sub("/f/0", "/f/-1")).status_code.should eq(404)
     anon.get("/p/#{id}").status_code.should eq(410)
 
     # cli-only

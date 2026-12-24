@@ -87,7 +87,7 @@ module Clpaste
     private def attachment(req : Req, raw_id : String, index : String)
       id = Ids.normalize(raw_id) || return message(req, "Invalid ID", "Not a valid paste ID.", 400)
       body = @svc.ticket(req.query("t").to_s, id) || return message(req, "Link expired", "This download link is no longer valid. View the paste again.", 410)
-      f = body.files[index.to_i? || -1]? || return message(req, "Not found", "No such attachment.", 404)
+      f = index.to_u16?.try { |i| body.files[i]? } || return message(req, "Not found", "No such attachment.", 404)
       # Both values are uploader-supplied and go into response headers: a
       # control character in them would make the header write raise.
       ctype = f.content_type
