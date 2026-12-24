@@ -196,6 +196,7 @@ module Clpaste
     private def server_url : String
       s = Superconf.server.presence || load_creds.try(&.server) || Superconf.base_url.presence
       raise Fail.new("no server: pass --server URL (or run `clpaste login --server URL` first)") unless s
+      raise Fail.new("the server URL must start with https:// or http://: #{s}") unless s.starts_with?(/https?:\/\//i)
       s.rstrip('/')
     end
 
