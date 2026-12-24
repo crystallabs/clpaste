@@ -82,6 +82,12 @@ module Clpaste
         n
       end
 
+      # Lets the multipart parser scan whole buffers instead of single bytes.
+      # What it consumes still goes through #read (via IO#skip).
+      def peek : Bytes?
+        @io.peek
+      end
+
       def write(slice : Bytes) : NoReturn
         raise IO::Error.new("CappedIO is read-only")
       end
