@@ -271,18 +271,30 @@ module Clpaste
     rescue
     end
 
+    # For the commands without options of their own.
+    private def parse_no_args(name : String, description : String)
+      OptionParser.parse(@args) do |parser|
+        parser.banner = "Usage: clpaste #{name}\n#{description}"
+        parser.on("-h", "--help", "Help") { puts parser; exit }
+      end
+      raise Fail.new("unexpected argument: #{@args.first}") unless @args.empty?
+    end
+
     private def logout
+      parse_no_args "logout", "Revoke the stored token and forget it."
       c = load_creds || raise Fail.new("not logged in")
       begin
-        HTTP::Client.delete("#{c.server}/api/token", headers: client_headers(c.server))
-      rescue e
-        STDERR.puts "warning: could not revoke token on server: #{e.message}"
+        res = http { HTTP::Client.delete("#{c.server}/api/token", headers: client_headers(c.server)) }
+        raise Fail.new("#{c.server} answered #{res.status_code}") unless res.success?
+      rescue e : Fail
+        STDERR.puts "warning: could not revoke the token on the server, it stays valid until it expires: #{e.message}"
       end
       File.delete(creds_path)
       STDERR.puts "Logged out."
     end
 
     private def whoami
+      parse_no_args "whoami", "Show who you are logged in as."
       c = load_creds || raise Fail.new("not logged in (run `clpaste login`)")
       res = http { HTTP::Client.get("#{c.server}/api/whoami", headers: client_headers(c.server)) }
       j = parse_json(res)
