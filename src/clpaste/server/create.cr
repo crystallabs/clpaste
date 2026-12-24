@@ -93,14 +93,16 @@ module Clpaste
       end
     end
 
+    # Ceiling for bodies that carry only a few short fields.
+    SMALL_BODY = 64_i64 * 1024
+
     # Parses multipart or urlencoded bodies into fields + attachments.
     # The size limit is enforced while reading: chunked requests carry no
     # Content-Length, so the header check alone cannot bound them.
-    private def parse_form(req : Req) : {Hash(String, String), Array(Attachment)}
+    private def parse_form(req : Req, limit : Int64 = Superconf.max_body_size + 1_048_576) : {Hash(String, String), Array(Attachment)}
       fields = {} of String => String
       files = [] of Attachment
       r = req.request
-      limit = Superconf.max_body_size + 1_048_576
       if (len = r.headers["Content-Length"]?.try(&.to_i64?)) && len > limit
         raise Service::Error.new("invalid", "Request too large")
       end
@@ -178,6 +180,7 @@ module Clpaste
 
     private def create_web(req : Req)
       id = creator_for(req) || return redirect(req, "/login?next=/")
+      rate_check!(req) if unprotected?
       bools = FORM_CHECKBOXES.keys << "team_meta"
       fields, files = parse_form(req)
       # HTML checkboxes are simply absent when unchecked. PIN/password are plain

@@ -96,7 +96,7 @@ module Clpaste
     private def cli_auth(req : Req)
       identity = req.identity || return redirect(req, "/login?next=#{URI.encode_www_form(req.request.resource)}")
       if req.request.method == "POST"
-        fields, _ = parse_form(req)
+        fields, _ = parse_form(req, SMALL_BODY)
         challenge = fields["challenge"]?.to_s
         state = fields["state"]?.to_s
         port = fields["port"]?.to_s.to_i? || 0
@@ -128,7 +128,7 @@ module Clpaste
 
     private def cli_token(req : Req)
       body = begin
-        JSON.parse(req.request.body.try(&.gets_to_end) || "{}")
+        JSON.parse(req.request.body.try { |io| CappedIO.new(io, SMALL_BODY).gets_to_end } || "{}")
       rescue JSON::ParseException
         return json_error(req.ctx, "invalid", "Malformed JSON body")
       end

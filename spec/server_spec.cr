@@ -502,6 +502,9 @@ describe Clpaste::Server do
     bad = HTTP::Client.post("#{base}/cli/token", body: {"code" => code, "verifier" => "wrong"}.to_json)
     bad.status_code.should eq(403)
     HTTP::Client.post("#{base}/cli/token", body: "{not json").status_code.should eq(400)
+    big = HTTP::Client.post("#{base}/cli/token", body: {"code" => "x" * 70_000}.to_json)
+    big.status_code.should eq(400)
+    big.body.should contain("too large")
     # a failed exchange burns the code; take the one from the loopback redirect
     code = r2.headers["Location"].match!(/code=([^&]+)/)[1]
     tok = HTTP::Client.post("#{base}/cli/token", body: {"code" => code, "verifier" => verifier, "label" => "spec"}.to_json)
@@ -584,6 +587,7 @@ describe Clpaste::Server do
     3.times { anon.post("/p/1234567890", {"pin" => "1"}) }
     anon.post("/p/1234567890", {"pin" => "1"}).status_code.should eq(429)
     Superconf.rate_limit = 1000
+    anon.post("/p/1234567890", {"pin" => "1" * 70_000}).status_code.should eq(400) # far beyond any PIN
   end
 
   it "lets anyone create public pastes in unprotected mode while the list stays admin-only" do

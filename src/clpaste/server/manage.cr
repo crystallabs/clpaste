@@ -145,8 +145,8 @@ module Clpaste
       end
       password = nil
       if req.request.method == "POST"
-        fields, _ = parse_form(req)
         rate_check!(req)
+        fields, _ = parse_form(req, SMALL_BODY)
         password = fields["password"]?
       end
       note = admin && meta.password? ? "This paste is password-protected: its content key is wrapped with the password, so viewing requires the password even for admins." : nil

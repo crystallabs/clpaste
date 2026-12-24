@@ -18,14 +18,19 @@ module Clpaste
     end
 
     private def view_web_post(req : Req, raw_id : String)
-      fields, _ = parse_form(req)
-      view_web(req, raw_id, fields["pin"]?, fields["password"]?)
+      rate_check!(req)
+      fields, _ = parse_form(req, SMALL_BODY)
+      retrieve_web(req, raw_id, fields["pin"]?, fields["password"]?)
     end
 
     # Every web retrieval attempt (GET or POST, valid ID or not) counts
     # against the per-IP rate limit, so IDs cannot be scanned for.
-    private def view_web(req : Req, raw_id : String, pin : String?, password : String?)
+    private def view_web(req : Req, raw_id : String)
       rate_check!(req)
+      retrieve_web(req, raw_id, nil, nil)
+    end
+
+    private def retrieve_web(req : Req, raw_id : String, pin : String?, password : String?)
       id = Ids.normalize(raw_id) || return message(req, "Invalid ID", "Not a valid paste ID.", 400)
       begin
         r = @svc.retrieve(id, req.service_request(pin, password), want_ticket: true)

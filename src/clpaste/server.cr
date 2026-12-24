@@ -188,7 +188,7 @@ module Clpaste
       when {"GET", 1, "open", nil, nil, nil}                                                                 then find_paste(req)
       when {"GET", 1, "view", nil, nil, nil}                                                                 then view_by_id(req)
       when {"POST", 1, "paste", nil, nil, nil}                                                               then create_web(req)
-      when {"GET", 2, "p", String, nil, nil}                                                                 then view_web(req, p[1], nil, nil)
+      when {"GET", 2, "p", String, nil, nil}                                                                 then view_web(req, p[1])
       when {"POST", 2, "p", String, nil, nil}                                                                then view_web_post(req, p[1])
       when {"GET", 4, "p", String, "f", String}                                                              then attachment(req, p[1], p[3])
       when {"GET", 1, "pastes", nil, nil, nil}                                                               then list(req)
@@ -358,8 +358,7 @@ module Clpaste
     end
 
     # Whatever the form or API client sent: the team options require admin
-    # (team) status, and in unprotected mode every paste is also public and
-    # guest creation is rate limited.
+    # (team) status, and in unprotected mode every paste is also public.
     private def restrict_fields!(req : Req, fields : Hash(String, String))
       unless team_capable?(req.identity)
         fields["team_meta"] = "false"
@@ -369,7 +368,6 @@ module Clpaste
         end
       end
       return unless unprotected?
-      rate_check!(req)
       fields["visibility"] = "guests"
       fields["emails"] = ""
     end
