@@ -1,3 +1,4 @@
+require "compress/gzip"
 require "crinja"
 
 module Clpaste
@@ -52,6 +53,21 @@ module Clpaste
         return {File.read(p), mime(name)} if File.file?(p)
       end
       BUILTIN_STATIC[name]?.try { |content| {content, mime(name)} }
+    end
+
+    @gzipped = {} of String => {String, Bytes} # name => {source, compressed}
+
+    # Compressed form of static file *name* with the given *content*, nil for
+    # types that gain nothing. Redone when a theme file changes.
+    def gzipped(name : String, content : String) : Bytes?
+      return unless File.extname(name).in?(".css", ".js", ".svg")
+      if (hit = @gzipped[name]?) && hit[0] == content
+        return hit[1]
+      end
+      io = IO::Memory.new
+      Compress::Gzip::Writer.open(io, level: Compress::Deflate::BEST_COMPRESSION, &.print(content))
+      @gzipped[name] = {content, io.to_slice}
+      io.to_slice
     end
 
     private def mime(name : String) : String

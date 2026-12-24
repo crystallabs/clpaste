@@ -423,7 +423,13 @@ module Clpaste
       if s = @views.static(name)
         req.response.content_type = s[1]
         req.response.headers["Cache-Control"] = "public, max-age=3600"
-        req.response.print s[0]
+        req.response.headers["Vary"] = "Accept-Encoding"
+        if req.request.headers.includes_word?("Accept-Encoding", "gzip") && (packed = @views.gzipped(name, s[0]))
+          req.response.headers["Content-Encoding"] = "gzip"
+          req.response.write packed
+        else
+          req.response.print s[0]
+        end
       else
         message(req, "Not found", "No such file.", 404)
       end
