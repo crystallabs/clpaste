@@ -179,9 +179,11 @@ module Clpaste
       s.rstrip('/')
     end
 
-    private def client_headers(auth : Bool) : HTTP::Headers
+    # Headers for a request to *server*. The saved token goes along only
+    # when that is the server it came from.
+    private def client_headers(server : String, auth : Bool = true) : HTTP::Headers
       h = HTTP::Headers{Superconf.cli_header => "clpaste/#{VERSION}", "Accept" => "application/json"}
-      if auth && (c = load_creds)
+      if auth && (c = load_creds) && c.server.rstrip('/') == server.rstrip('/')
         h["Authorization"] = "Bearer #{c.token}"
       end
       h
@@ -235,7 +237,7 @@ module Clpaste
       end
 
       raise Fail.new("no code received") if code.to_s.empty?
-      res = HTTP::Client.post("#{server}/cli/token", headers: client_headers(false).merge!({"Content-Type" => "application/json"}),
+      res = HTTP::Client.post("#{server}/cli/token", headers: client_headers(server, auth: false).merge!({"Content-Type" => "application/json"}),
         body: {"code" => code, "verifier" => verifier, "label" => "#{System.hostname}"}.to_json)
       j = parse_json(res)
       raise Fail.new(j["message"]?.try(&.as_s?) || "login failed (#{res.status_code})") unless res.success?
@@ -252,7 +254,7 @@ module Clpaste
     private def logout
       c = load_creds || raise Fail.new("not logged in")
       begin
-        HTTP::Client.delete("#{c.server}/api/token", headers: client_headers(true))
+        HTTP::Client.delete("#{c.server}/api/token", headers: client_headers(c.server))
       rescue e
         STDERR.puts "warning: could not revoke token on server: #{e.message}"
       end
@@ -262,7 +264,7 @@ module Clpaste
 
     private def whoami
       c = load_creds || raise Fail.new("not logged in (run `clpaste login`)")
-      res = HTTP::Client.get("#{c.server}/api/whoami", headers: client_headers(true))
+      res = HTTP::Client.get("#{c.server}/api/whoami", headers: client_headers(c.server))
       j = parse_json(res)
       raise Fail.new("token rejected by #{c.server}: #{j["message"]?} — run `clpaste login` again") unless res.success?
       puts "#{j["email"]} (#{j["name"]})#{j["admin"]?.try(&.as_bool?) ? " [admin]" : ""} @ #{c.server}"
@@ -312,7 +314,7 @@ module Clpaste
         parser.on("-h", "--help", "Help") { puts parser; exit }
         parser.unknown_args { |rest, _| files = rest }
       end
-      c = load_creds || raise Fail.new("not logged in (run `clpaste login`)")
+      server = server_url
       unless text_given
         STDERR.puts "Reading text from stdin (Ctrl-D to finish)…" if STDIN.tty?
         fields["text"] = STDIN.gets_to_end
@@ -328,9 +330,9 @@ module Clpaste
         end
       end
       builder.finish
-      headers = client_headers(true)
+      headers = client_headers(server)
       headers["Content-Type"] = builder.content_type
-      res = HTTP::Client.post("#{c.server}/api/pastes", headers: headers, body: io.to_s)
+      res = HTTP::Client.post("#{server}/api/pastes", headers: headers, body: io.to_s)
       j = parse_json(res)
       raise Fail.new("#{j["message"]?.try(&.as_s?) || "failed"} (#{res.status_code})#{res.status_code == 401 ? " — run `clpaste login`" : ""}") unless res.success?
       if as_json
@@ -369,7 +371,7 @@ module Clpaste
 
       j = nil.as(JSON::Any?)
       3.times do
-        headers = client_headers(true)
+        headers = client_headers(server)
         headers["X-Clpaste-Pin"] = pin.to_s unless pin.to_s.empty?
         headers["X-Clpaste-Password"] = password.to_s unless password.to_s.empty?
         res = HTTP::Client.get("#{server}/api/pastes/#{id}", headers: headers)
